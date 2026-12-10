@@ -12,17 +12,26 @@
   --text-secondary: #58675d;
   --text-muted: #879187;
   --white: #ffffff;
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-  --info: #3b82f6;
+  --success: #3d8b5e;
+  --warning: #b07c1a;
+  --danger: #c0392b;
+  --info: #2e6b5e;
+  /* semantic bg tints — landing-page palette */
+  --danger-bg: #fde8e4;
+  --danger-border: #f5c5be;
+  --warning-bg: #fdf3dc;
+  --warning-border: #f0d98a;
+  --success-bg: #dff0e6;
+  --success-border: #a8d5b8;
+  --info-bg: #deeee9;
+  --info-border: #9acfc3;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
   --radius-xl: 24px;
-  --shadow-sm: 0 1px 3px rgba(15,31,61,0.08);
-  --shadow-md: 0 4px 16px rgba(15,31,61,0.1);
-  --shadow-lg: 0 8px 32px rgba(15,31,61,0.14);
+  --shadow-sm: 0 1px 3px rgba(20,40,30,0.07);
+  --shadow-md: 0 4px 16px rgba(20,40,30,0.09);
+  --shadow-lg: 0 8px 32px rgba(20,40,30,0.12);
   --transition: 200ms ease;
   font-family: 'Inter', system-ui, sans-serif;
   font-synthesis: none;
@@ -169,10 +178,10 @@ p { color: var(--text-secondary); font-size: 14px; }
   font-size: 12px;
   font-weight: 500;
 }
-.badge-success { background: #d1fae5; color: #065f46; }
-.badge-warning { background: #fef3c7; color: #92400e; }
-.badge-danger { background: #fee2e2; color: #991b1b; }
-.badge-info { background: #dbeafe; color: #1e40af; }
+.badge-success { background: var(--success-bg); color: #1e5c3a; }
+.badge-warning { background: var(--warning-bg); color: #7a5510; }
+.badge-danger { background: var(--danger-bg); color: #8b2219; }
+.badge-info { background: var(--info-bg); color: #1e4d44; }
 .badge-neutral { background: var(--surface-mid); color: var(--text-secondary); }
 .badge-navy { background: var(--navy); color: var(--white); }
 
@@ -750,9 +759,10 @@ textarea.input-field { resize: vertical; min-height: 100px; }
 }
 .stat-card::before { height: 2px; background: #9cb77a !important; }
 .stat-card.gold::before, .stat-card.navy::before { background: #739257 !important; }
-.stat-card.danger::before { background: #d98777 !important; }
-.stat-card.info::before { background: #85a9a0 !important; }
-.stat-card.success::before { background: #79a27c !important; }
+.stat-card.danger::before { background: #c05848 !important; }
+.stat-card.info::before { background: #5a9b8e !important; }
+.stat-card.success::before { background: #5a9b72 !important; }
+.stat-card.warning::before { background: #c49a3a !important; }
 .stat-value { color: #263a2d; font-size: 28px; letter-spacing: -1px; }
 .stat-label { color: #7e8a7f; font-size: 10px; }
 .stat-icon { width: 36px; height: 36px; border-radius: 8px; }
@@ -782,9 +792,11 @@ tbody tr:hover td { background: #f8faf5; }
 .input-label { color: #657369; font-size: 11px; }
 .badge { border-radius: 4px; font-size: 9px; }
 .badge-navy { background: #e7eedf; color: #456043; }
-.badge-info { background: #e5efeb; color: #436e60; }
-.badge-warning { background: #f7f0dc; color: #8b7241; }
+.badge-info { background: var(--info-bg); color: #1e4d44; }
+.badge-warning { background: var(--warning-bg); color: #7a5510; }
 .badge-neutral { background: #eff2eb; color: #69766b; }
+.badge-danger { background: var(--danger-bg); color: #8b2219; }
+.badge-success { background: var(--success-bg); color: #1e5c3a; }
 .progress-bar { background: #e9eee4; }
 .chat-bubble.sent { background: #315b47; }
 .chat-bubble.received { background: #eef1e8; color: #334439; }
@@ -1221,3 +1233,194 @@ tbody tr:hover td { background: #f8faf5; }
 @media (prefers-reduced-motion: reduce) {
   .landing-page *, .landing-page *::before, .landing-page *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* ============================================================
+   PORTAL — LANDING-PAGE VISUAL SYSTEM OVERRIDES
+   Ensures every authenticated page uses the same earthy
+   green/lime palette established on the landing page.
+   ============================================================ */
+
+/* --- Stat card icon tint backgrounds ----------------------- */
+/* Replace hardcoded blue/red/yellow icon tints with on-palette greens */
+.stat-card .stat-icon {
+  background: #dff0e6 !important; /* default: soft green */
+  color: var(--navy) !important;
+}
+/* We keep per-card overrides via inline style but normalise the colours */
+
+/* --- Risk / alert banners ---------------------------------- */
+/* High-priority banner (was bright red #fef2f2) → muted terracotta */
+.risk-banner-high {
+  background: var(--danger-bg);
+  border: 1.5px solid var(--danger-border);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 24px;
+}
+/* Medium / warning banner */
+.risk-banner-medium {
+  background: var(--warning-bg);
+  border: 1.5px solid var(--warning-border);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 24px;
+}
+
+/* --- Risk-case inline cards in Success dashboard ----------- */
+/* Override hot-red/yellow cards to a softer earthy tone */
+.page-body [style*="fef2f2"],
+.page-body [style*="#fef2f2"] {
+  background: var(--danger-bg) !important;
+}
+.page-body [style*="fefce8"],
+.page-body [style*="#fefce8"] {
+  background: var(--warning-bg) !important;
+}
+.page-body [style*="fecaca"],
+.page-body [style*="#fecaca"] {
+  border-color: var(--danger-border) !important;
+}
+.page-body [style*="fde68a"],
+.page-body [style*="#fde68a"] {
+  border-color: var(--warning-border) !important;
+}
+
+/* --- Ethics / info banners --------------------------------- */
+/* Warning info bar (used in SuccessDashboard, LecturerAtRisk) */
+.portal-info-banner {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 12px;
+  color: #6b4c12;
+}
+.portal-info-banner-blue {
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 12px;
+  color: #1e4d44;
+}
+.portal-info-banner-green {
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 12px;
+  color: #1e5c3a;
+}
+
+/* --- Avatar colour harmonisation --------------------------- */
+/* Risk avatars that were hot-red/yellow now use earthy tints */
+.avatar-risk-high  { background: var(--danger-bg)  !important; color: var(--danger)  !important; }
+.avatar-risk-med   { background: var(--warning-bg) !important; color: var(--warning) !important; }
+
+/* --- Recharts chart stroke / fill -------------------------- */
+/* Charts already reference var(--navy) which is the correct green */
+
+/* --- Modal backdrop ---------------------------------------- */
+.modal-overlay { background: rgba(20, 38, 28, .46); }
+
+/* --- Toast left border ------------------------------------- */
+.toast         { border-left-color: var(--navy); }
+.toast.danger  { border-left-color: var(--danger); }
+.toast.success { border-left-color: var(--success); }
+.toast.warning { border-left-color: var(--warning); }
+
+/* --- Notification bell badge ------------------------------- */
+/* Keep consistent with portal palette */
+.page-header .btn-ghost { color: #546459; }
+
+/* --- User chip in PageHeader ------------------------------- */
+.page-header-user-chip {
+  background: var(--surface-mid);
+  border-radius: var(--radius-md);
+  padding: 5px 11px;
+  border: 1px solid var(--surface-dark);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.page-header-user-chip .avatar {
+  width: 27px; height: 27px;
+  background: #d9e8c1;
+  color: #34503a;
+  font-size: 10px;
+}
+
+/* --- Inbox / message unread dot colour --------------------- */
+.inbox-dot { background: #9db675; }
+.inbox-item.unread { background: #f3f7ec; }
+
+/* --- Progress bar fill colour ------------------------------ */
+.progress-fill { background: var(--navy); }
+
+/* --- Tab active underline ---------------------------------- */
+.tab.active { border-bottom-color: #739257; color: #35563d; }
+
+/* --- Register page step progress accent -------------------- */
+.register-step-active { border-color: var(--navy) !important; }
+.register-step-done   { border-color: var(--success) !important; background: var(--success-bg) !important; }
+
+/* --- Login page demo buttons ------------------------------- */
+.demo-btn-admin    { --demo-accent: var(--navy); }
+.demo-btn-lecturer { --demo-accent: #739257; }
+.demo-btn-student  { --demo-accent: var(--success); }
+.demo-btn-success  { --demo-accent: var(--info); }
+
+/* --- Programme cards in Admin / Register ------------------- */
+/* Border-left gold accent on programme expand cards */
+.programme-card-expanded {
+  background: linear-gradient(160deg, var(--navy) 0%, var(--navy-mid) 100%);
+}
+
+/* ── Shared workflow components (admissions, coursework, account) ─────────── */
+.form-error { background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger); border-radius: var(--radius-md); padding: 10px 14px; font-size: 13px; }
+.form-success { background: var(--success-bg); border: 1px solid var(--success-border); color: #1e5c3a; border-radius: var(--radius-md); padding: 10px 14px; font-size: 13px; }
+.form-hint { font-size: 12px; color: var(--text-muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+:where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid var(--navy-light); outline-offset: 2px; }
+
+.status-tracker { display: flex; gap: 0; list-style: none; padding: 0; margin: 0; overflow-x: auto; }
+.status-tracker li { flex: 1; min-width: 110px; position: relative; text-align: center; font-size: 12px; color: var(--text-muted); padding-top: 34px; }
+.status-tracker li::before { content: ''; position: absolute; top: 9px; left: 50%; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--surface-dark); border: 2px solid var(--white); box-shadow: 0 0 0 2px var(--surface-dark); z-index: 1; }
+.status-tracker li::after { content: ''; position: absolute; top: 18px; left: -50%; width: 100%; height: 3px; background: var(--surface-dark); }
+.status-tracker li:first-child::after { display: none; }
+.status-tracker li.done { color: var(--text-secondary); }
+.status-tracker li.done::before, .status-tracker li.done::after { background: var(--navy); box-shadow: 0 0 0 2px var(--navy); }
+.status-tracker li.current { color: var(--navy); font-weight: 700; }
+.status-tracker li.current::before { background: var(--gold); box-shadow: 0 0 0 3px var(--navy); }
+.status-tracker li.current::after { background: var(--navy); }
+.status-tracker li.warn::before { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-border); }
+.status-tracker li.stop::before { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-border); }
+
+.doc-row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--surface-mid); flex-wrap: wrap; }
+.doc-row:last-child { border-bottom: none; }
+.doc-row-main { flex: 1; min-width: 200px; }
+.doc-row-title { font-weight: 600; font-size: 14px; color: var(--text-primary); }
+.doc-row-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.upload-progress { height: 6px; background: var(--surface-dark); border-radius: 100px; overflow: hidden; margin-top: 6px; }
+.upload-progress > span { display: block; height: 100%; background: var(--navy); transition: width 120ms linear; }
+.note-bubble { padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface); font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+.note-bubble.internal { background: var(--warning-bg); border: 1px dashed var(--warning-border); }
+.note-bubble.mine { background: var(--info-bg); }
+.auth-card { max-width: 440px; margin: 0 auto; background: var(--white); border-radius: var(--radius-xl); box-shadow: var(--shadow-md); padding: 36px; }
+.auth-shell { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--surface); }
+.split-panel { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .split-panel { grid-template-columns: 1fr; } }
+.list-button { width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--surface-mid); padding: 12px 8px; cursor: pointer; border-radius: var(--radius-sm); font: inherit; }
+.list-button:hover, .list-button[aria-current="true"] { background: var(--surface); }

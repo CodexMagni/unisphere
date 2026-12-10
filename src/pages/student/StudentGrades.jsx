@@ -1,11 +1,10 @@
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
-import { MODULES, ASSESSMENTS, ENROLMENTS } from '../../data/seed';
 
 export default function StudentGrades() {
   const { user } = useAuth();
-  const { grades } = useData();
+  const { grades, modules: MODULES, assessments: ASSESSMENTS, enrolments: ENROLMENTS } = useData();
 
   const myModuleIds = ENROLMENTS.filter(e => e.studentId === user?.id).map(e => e.moduleId);
   const myModules = MODULES.filter(m => myModuleIds.includes(m.id));

@@ -2,7 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
-import { query } from './db.js';
+import { query, execScript } from './db.js';
+import { runMigrations } from './migrations.js';
 import {
   USERS, PROGRAMMES, MODULES, ENROLMENTS, ASSESSMENTS,
   GRADES, ATTENDANCE, RISK_CASES, MESSAGES, NOTIFICATIONS,
@@ -18,39 +19,8 @@ export async function seedDatabase() {
   const schemaPath = path.join(__dirname, 'schema.sql');
   const schemaSql = fs.readFileSync(schemaPath, 'utf-8');
 
-  // Split and run each table creation statement
-  const statements = schemaSql
-    .split(';')
-    .map(s => s.trim())
-    .filter(s => s.length > 0);
-
-  for (const statement of statements) {
-    await query(statement);
-  }
-
-  // Safe schema migrations for existing database instances
-  const migrations = [
-    `ALTER TABLE users ADD COLUMN IF NOT EXISTS student_email VARCHAR(255)`,
-    `ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_email VARCHAR(255)`,
-    `ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(50)`,
-    `ALTER TABLE users ADD COLUMN IF NOT EXISTS id_number VARCHAR(50)`,
-    `ALTER TABLE users ADD COLUMN IF NOT EXISTS date_of_birth VARCHAR(50)`,
-    `ALTER TABLE users ADD COLUMN IF NOT EXISTS address TEXT`,
-    `ALTER TABLE users ADD COLUMN IF NOT EXISTS study_mode VARCHAR(50) DEFAULT 'Full-time'`,
-    `ALTER TABLE users ADD COLUMN IF NOT EXISTS documents JSONB DEFAULT '[]'::jsonb`,
-    `ALTER TABLE programmes ADD COLUMN IF NOT EXISTS code VARCHAR(20)`,
-    `ALTER TABLE programmes ADD COLUMN IF NOT EXISTS full_description TEXT`,
-    `ALTER TABLE programmes ADD COLUMN IF NOT EXISTS career_opportunities JSONB DEFAULT '[]'::jsonb`,
-    `ALTER TABLE programmes ADD COLUMN IF NOT EXISTS requirements JSONB DEFAULT '{}'::jsonb`,
-  ];
-
-  for (const mig of migrations) {
-    try {
-      await query(mig);
-    } catch (e) {
-      console.warn('Migration step notice:', e.message);
-    }
-  }
+  await execScript(schemaSql);
+  await runMigrations({ includeBaseSchema: false });
 
   console.log('✅ Schema tables & columns verified/migrated.');
 
@@ -260,6 +230,8 @@ export async function seedDatabase() {
   }
 
   // Applications
+  // Demo data predates the current workflow; map its legacy status names.
+  const LEGACY_STATUS = { pending_docs: 'info_required', accepted: 'registered' };
   for (const app of APPLICATIONS) {
     await query(
       `INSERT INTO applications (id, name, email, programme, status, submitted, docs, score)
@@ -272,7 +244,7 @@ export async function seedDatabase() {
          submitted = EXCLUDED.submitted,
          docs = EXCLUDED.docs,
          score = EXCLUDED.score`,
-      [app.id, app.name, app.email, app.programme, app.status, app.submitted, JSON.stringify(app.docs || []), app.score]
+      [app.id, app.name, app.email, app.programme, LEGACY_STATUS[app.status] || app.status, app.submitted, JSON.stringify(app.docs || []), app.score]
     );
   }
 
@@ -322,6 +294,9 @@ export async function seedDatabase() {
       [t.id, t.moduleId, t.day, t.time, t.room, t.type]
     );
   }
+
+  // Demo accounts are flagged so they can only be used when ENABLE_DEMO_ACCOUNTS=true (never in production).
+  await query('UPDATE users SET is_demo = TRUE WHERE id = ANY($1)', [USERS.map(u => u.id)]);
 
   console.log('✅ All initial data seeded successfully into Neon PostgreSQL!');
 }

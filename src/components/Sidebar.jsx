@@ -4,8 +4,9 @@ import { useData } from '../contexts/DataContext';
 import {
   LayoutDashboard, BookOpen, Users, GraduationCap, Bell, MessageSquare,
   FileText, BarChart3, LogOut, AlertTriangle, ClipboardList,
-  Mail, Shield, CheckSquare, Calendar, ArrowUpRight, X
+  Mail, Shield, CheckSquare, Calendar, ArrowUpRight, X, Layers, FolderOpen, UserCircle, FileCheck
 } from 'lucide-react';
+import { useFileUrl } from '../lib/api';
 
 const NAV_CONFIG = {
   admin: [
@@ -13,7 +14,9 @@ const NAV_CONFIG = {
       { to: '/admin', icon: LayoutDashboard, label: 'Dashboard' },
       { to: '/admin/applications', icon: FileText, label: 'Applications' },
       { to: '/admin/students', icon: Users, label: 'Students' },
+      { to: '/admin/lecturers', icon: GraduationCap, label: 'Academic Staff' },
       { to: '/admin/programmes', icon: BookOpen, label: 'Programmes' },
+      { to: '/admin/curriculum', icon: Layers, label: 'Curriculum' },
     ]},
     { section: 'Management', items: [
       { to: '/admin/reports', icon: BarChart3, label: 'Reports' },
@@ -29,6 +32,7 @@ const NAV_CONFIG = {
     { section: 'Teaching', items: [
       { to: '/lecturer', icon: LayoutDashboard, label: 'Dashboard' },
       { to: '/lecturer/modules', icon: BookOpen, label: 'My Modules' },
+      { to: '/lecturer/content', icon: FolderOpen, label: 'Course Content' },
       { to: '/lecturer/grades', icon: ClipboardList, label: 'Grades & Marks' },
       { to: '/lecturer/attendance', icon: CheckSquare, label: 'Attendance' },
     ]},
@@ -41,12 +45,18 @@ const NAV_CONFIG = {
     { section: 'My Learning', items: [
       { to: '/student', icon: LayoutDashboard, label: 'Dashboard' },
       { to: '/student/modules', icon: BookOpen, label: 'My Modules' },
+      { to: '/student/coursework', icon: FolderOpen, label: 'Coursework' },
       { to: '/student/timetable', icon: Calendar, label: 'Timetable' },
       { to: '/student/grades', icon: BarChart3, label: 'Results' },
     ]},
     { section: 'Communication', items: [
       { to: '/student/messages', icon: MessageSquare, label: 'Messages', badge: true },
       { to: '/student/notifications', icon: Bell, label: 'Notifications', badge: true },
+    ]},
+  ],
+  applicant: [
+    { section: 'Admissions', items: [
+      { to: '/applicant', icon: FileCheck, label: 'My Application' },
     ]},
   ],
   success_officer: [
@@ -67,10 +77,11 @@ export default function Sidebar({ isOpen = false, onNavigate = () => {} }) {
   const { user, logout } = useAuth();
   const { notifications, riskCases } = useData();
   const navigate = useNavigate();
+  const photoUrl = useFileUrl(user?.photoFileId);
 
   if (!user) return null;
 
-  const navSections = NAV_CONFIG[user.role] || [];
+  const navSections = [...(NAV_CONFIG[user.role] || []), { section: 'Account', items: [{ to: '/me', icon: UserCircle, label: 'My Profile' }] }];
   const unreadNotifs = notifications.filter(n => n.userId === user.id && !n.read).length;
   const highRiskCount = riskCases.filter(r => r.priority === 'high').length;
 
@@ -107,10 +118,10 @@ export default function Sidebar({ isOpen = false, onNavigate = () => {} }) {
                   key={item.to}
                   to={item.to}
                   onClick={onNavigate}
-                  end={item.to === '/admin' || item.to === '/lecturer' || item.to === '/student' || item.to === '/success'}
+                  end={['/admin', '/lecturer', '/student', '/success', '/applicant'].includes(item.to)}
                   className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                 >
-                  <item.icon size={16} />
+                  <item.icon size={16} aria-hidden />
                   {item.label}
                   {badgeCount > 0 && <span className="nav-badge">{badgeCount}</span>}
                 </NavLink>
@@ -121,12 +132,14 @@ export default function Sidebar({ isOpen = false, onNavigate = () => {} }) {
       </nav>
 
       <div className="sidebar-user">
-        <div className="sidebar-avatar">{user.avatar}</div>
+        <div className="sidebar-avatar" style={{ overflow: 'hidden' }}>
+          {photoUrl ? <img src={photoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : user.avatar}
+        </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="sidebar-user-name truncate">{user.name}</div>
           <div className="sidebar-user-role">{user.role.replace('_', ' ')}</div>
         </div>
-        <button className="btn btn-icon" onClick={handleLogout} title="Sign out"
+        <button className="btn btn-icon" onClick={handleLogout} title="Sign out" aria-label="Sign out"
           style={{ color: 'var(--text-muted)', padding: '6px' }}>
           <LogOut size={16} />
         </button>

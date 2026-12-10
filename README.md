@@ -16,52 +16,90 @@ The system includes a **Student Early Warning Engine** that identifies learners 
 ## Getting Started
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 20+
 - npm 9+
+- A Neon (PostgreSQL) database
 
 ### Installation & Database Setup
 
-1. **Install dependencies**:
+1. **Install dependencies**: `npm install`
+2. **Configure the environment**: copy `.env.example` to `.env` and fill in at least `DATABASE_URL`, `JWT_SECRET` and `APP_URL`. Every variable is documented in `.env.example`. Never commit `.env`.
+3. **Create the schema**: the server applies safe, additive migrations automatically on start-up (it never drops tables or deletes records).
+4. **(Optional) Load demo data** for local development: `npm run db:seed`. Demo records are flagged `is_demo` and are kept separate from real records.
+5. **Create a real administrator** (works without demo data):
    ```bash
-   npm install
+   npm run create-admin -- "Full Name" admin@yourschool.ac.za
    ```
-
-2. **Configure Neon PostgreSQL**:
-   Copy `.env.example` to `.env` (or open `.env`) and add your Neon database connection string:
-   ```env
-   DATABASE_URL=postgresql://neondb_owner:YOUR_PASSWORD@ep-YOUR-ENDPOINT.neon.tech/neondb?sslmode=require
-   PORT=5000
-   ```
-
-3. **Initialize & Seed the Database**:
-   ```bash
-   npm run db:seed
-   ```
-   *(This creates all tables and populates them with initial university data.)*
-
-4. **Start Both Server & Client (Single Command)**:
-   ```bash
-   npm run dev:all
-   ```
-   *Alternatively, run `npm run server` and `npm run dev` in separate terminals.*
-
-   * API runs at `http://localhost:5000` (with live WebSockets)
-   * Web App runs at `http://localhost:5173` (Vite proxy forwards `/api` to port 5000)
+   This prints a one-time activation link (valid 72 hours) where the admin sets their own password.
+6. **Start the server and client**: `npm run dev:all`
+   * API: `http://localhost:5000` (WebSockets authenticated with the login token)
+   * Web app: `http://localhost:5173` (Vite proxies `/api` and `/socket.io` to port 5000)
+7. **Run the tests**: `npm test` (uses an in-memory PostgreSQL and an in-memory mail driver, so it never touches real data or sends email).
 
 ---
 
 ## Demo Accounts
 
-Log in instantly with any of these credentials:
+Seeded demo accounts can sign in **only** when `ENABLE_DEMO_ACCOUNTS=true` **and** `NODE_ENV` is not `production`. When enabled, the login page shows one-click demo sign-in buttons provided by the server; no demo passwords exist in the frontend code. In production, demo accounts can't sign in, so create real staff accounts with `npm run create-admin` and the **Invite staff member** button (Admin → Academic Staff).
 
-| Role | Email | Password |
-|------|-------|----------|
-| **Administrator** | admin@unisphere.ac.za | Admin@123 |
-| **Lecturer** | lecturer@unisphere.ac.za | Lecture@123 |
-| **Student** | student@unisphere.ac.za | Student@123 |
-| **Success Officer** | success@unisphere.ac.za | Success@123 |
+---
 
-Click the quick-login buttons on the login screen to sign in without typing.
+## Learner Journey (Admissions → Registration)
+
+1. **Discover**: the public landing page and `/register` list programmes with fees, entry requirements, intake dates, application deadlines and admissions contact details.
+2. **Apply**: the applicant creates an account (role `applicant`) and a **Draft** application, then receives an email-verification link.
+3. **Upload documents** in the applicant portal (`/applicant`): ID/passport, academic record, optional proof of address, and later the registration/payment proof. Accepted types are PDF, JPG, PNG and WEBP up to `MAX_UPLOAD_MB`. The file's real type is checked from its contents, not its extension. Uploads show progress, and success is shown only after the server has stored the file.
+4. **Submit**: the status moves Draft → **Submitted**, and a receipt email is sent exactly once.
+5. **Admissions review** (Admin → Applications): preview or download each document, mark it **Verified** or **Needs replacement** (with a note; the applicant is notified), add internal notes (never shown to applicants) or messages to the applicant (emailed), **request more information**, **approve**, or **reject with a reason**. Every action is recorded in the audit log with who did it and when.
+6. **Approval** does **not** create a student. The applicant is asked to upload registration/payment proof.
+7. **Registration**: once the payment proof is verified, staff press **Complete registration**. This happens exactly once, even with retries or double-clicks. It upgrades the applicant's own account to `student`, assigns a student number, creates module enrolments, and emails a confirmation with next steps. **No password is ever emailed**: students keep the password they chose, and can use *Forgot password* if needed.
+
+Application statuses: Draft · Submitted · Under review · More information required · Approved · Registered · Rejected.
+
+## Teaching & Learning
+
+- **Admin → Curriculum**: create and edit programmes (fees, intake dates, deadlines, open/closed), terms and modules, and assign lecturers to modules.
+- **Lecturer → Course Content**: publish materials (files or links) and assignments for **their own modules only**, with clear Draft/Published states. They can view and download submissions. Attendance registers are saved per session (re-saving a date updates it rather than double-counting).
+- **Student → Coursework**: download published materials, see deadlines, submit work (PDF/DOCX), and read results and feedback.
+
+## Access Control
+
+Every rule is enforced on the server, not just by hiding buttons:
+
+| Role | Can see / do |
+|---|---|
+| Applicant | Only their own application, files, messages and notifications |
+| Student | Only their own grades, attendance, submissions, messages and risk status; materials/assignments of enrolled modules; directory limited to their lecturers and support staff |
+| Lecturer | Only modules assigned to them and the students enrolled in them; can grade, take attendance, post materials, announcements and assignments only there |
+| Student support | Students' academic and contact information (not ID numbers or addresses), risk cases and interventions |
+| Admin | Applications, documents, curriculum, users, email console, reports, audit log, retention |
+
+Sockets require a valid login token, and events are sent only to the users allowed to see them.
+
+## Data Persistence
+
+PostgreSQL (Neon) is the single source of truth. The browser keeps only the sign-in token and temporary interface state (open menus, form drafts), never school data.
+
+- **Every change goes through an authenticated API and is saved before the screen updates.** This covers applications, documents, decisions, enrolments, grades, attendance registers, messages and their read status, announcements, materials, assignments, submissions, notifications, programmes, modules, terms, staff invitations and profile settings. If saving fails, the user sees the server's error and their input stays in the form so they can retry.
+- **On page load and after sign-in**, all data is fetched from the API. Nothing falls back to demo data if the API or database is unavailable; an error is shown instead.
+- **Duplicate protection.** Every write carries an `Idempotency-Key`; a retried request returns the original result instead of saving twice. Unique indexes on enrolments, grades, attendance and risk cases add a second line of defence.
+- **Integrity.** Multi-step writes run in transactions (applicant sign-up, registration, attendance registers, enrolment changes, file bytes + metadata). Foreign keys and check constraints are added `NOT VALID`: enforced for new and changed rows without rewriting existing data.
+- **Files** (profile photos, application documents, payment proof, course materials, submissions) are stored as `BYTEA` in `file_blobs`, with metadata in `files` linking each to its owner, application, module or assessment.
+
+## Files, Privacy & Retention
+
+- Files are **private**. Bytes are stored in PostgreSQL (`file_blobs`, BYTEA) by default, or in a private folder with `FILE_STORAGE=local`, under random generated names. Metadata (owner, application, document type, review status, reviewer, timestamps) is stored in `files`. There is no public URL: every download goes through `/api/files/:id/content` with an authorisation check, and staff access to applicant documents is audited.
+- The old public `uploads/` folder is no longer served. Its files were imported into private storage on first start-up.
+- **Retention**: document files of applications rejected more than `RETENTION_REJECTED_DAYS` ago are deleted automatically (daily). Each deletion is audited and the metadata is kept. Admins and applicants can also delete individual documents; applicants can't delete verified ones.
+- Passwords are hashed with bcrypt. Email-verification, reset and activation tokens are single-use and expire, and only their hash is stored. Emails that contain those links are never stored, so they can't be re-sent from the console.
+- **Recommended operations**: enable Neon point-in-time restore and scheduled backups, and test a restore regularly. Write down who may view registration documents and for how long, and set `RETENTION_REJECTED_DAYS` to match.
+
+## Email (Brevo)
+
+- Transactional emails (verification, application receipt, document requests, status changes, registration confirmation, password reset) are sent through the **Brevo API** from the server. `BREVO_API_KEY` never reaches the browser.
+- Every email is first recorded in the outbox (`email_queue`) with an **idempotency key**, so retried actions don't send duplicates. The result (accepted or failed, with the provider's error) is stored. **Admin → Email System** shows failures and lets admins retry failed, non-sensitive messages.
+- Configure the sender with `MAIL_FROM_NAME` and `MAIL_FROM_EMAIL`, and the reply address separately with `MAIL_REPLY_TO`. Use a sender address on a domain the school owns, verify it in Brevo, and add Brevo's SPF and DKIM DNS records. A personal address (for example a Gmail account) should be used only as a reply-to, or as a sender if Brevo has verified it. Never present it as an official school address.
+- **Newsletter (marketing)** is separate: only users who tick the opt-in box are added to `BREVO_NEWSLETTER_LIST_ID`. Opting out in *My Profile* removes them from the list, and Brevo campaigns include Brevo's own unsubscribe link.
 
 ---
 
@@ -69,10 +107,10 @@ Click the quick-login buttons on the login screen to sign in without typing.
 
 ### For Administrators
 - **Dashboard** — Enrolment trends, module pass rates, application pipeline, at-risk overview
-- **Applications** — Review, accept, reject or request documents for student applications
+- **Applications** — Review documents, message applicants, request information, approve/reject with reasons, complete registration
 - **Students** — Full student roster with at-risk flags
 - **Programmes** — Academic programme and module catalogue
-- **Email System** — View delivery queue, templates, retry failed emails, compose test emails
+- **Email System** — Delivery log with provider errors, retry failed emails, sender settings
 - **Reports** — Charts, tables and programme analytics
 - **Audit Log** — Immutable record of all system actions
 - **Messages** — Internal communication to any role
@@ -128,11 +166,10 @@ UniSphere includes a full in-app messaging system:
 - Real-time toast notifications on send
 - Unread badges on sidebar navigation
 
-### Email Queue (Admin → Email System)
-- View all outbound email events (delivered, queued, failed)
-- Retry failed deliveries
-- Browse email templates
-- Compose test emails
+### Email delivery log (Admin → Email System)
+- Every outbound email with its real delivery result and provider error
+- Retry failed, non-sensitive messages (duplicates prevented by idempotency keys)
+- Template overview and current sender settings
 
 ---
 

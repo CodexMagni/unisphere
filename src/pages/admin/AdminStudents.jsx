@@ -1,22 +1,60 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import PageHeader from '../../components/PageHeader';
 import { useData } from '../../contexts/DataContext';
-import { Search, UserPlus, Download, X, CheckCircle2 } from 'lucide-react';
+import { Modal } from '../../components/Modal';
+import { Search, UserPlus, Download } from 'lucide-react';
+
+function EnrolmentManager({ student, onClose }) {
+  const { modules, enrolments, updateEnrolment } = useData();
+  const [moduleId, setModuleId] = useState('');
+  const [busy, setBusy] = useState(null);
+  const mine = enrolments.filter(e => e.studentId === student.id);
+  const available = modules.filter(m => !mine.some(e => e.moduleId === m.id && e.status === 'active'));
+  // Every change is saved to the database first; the list only changes once it succeeds.
+  const run = async (key, payload) => {
+    setBusy(key);
+    const ok = await updateEnrolment(payload);
+    setBusy(null);
+    if (ok && key === 'add') setModuleId('');
+  };
+  return (
+    <Modal title={`Modules — ${student.name}`} onClose={onClose} width={620}>
+      {mine.length === 0 && <p className="form-hint">Not enrolled in any modules.</p>}
+      {mine.map(e => {
+        const m = modules.find(x => x.id === e.moduleId);
+        return (
+          <div key={e.id} className="doc-row">
+            <div className="doc-row-main">
+              <div className="doc-row-title">{m ? `${m.code} — ${m.name}` : e.moduleId}</div>
+              <span className={`badge badge-${e.status === 'active' ? 'success' : 'neutral'}`}>{e.status}</span>
+            </div>
+            {e.status === 'active'
+              ? <button className="btn btn-ghost btn-sm" disabled={busy === e.id} onClick={() => run(e.id, { id: e.id, status: 'withdrawn' })}>{busy === e.id ? 'Saving…' : 'Withdraw'}</button>
+              : <button className="btn btn-ghost btn-sm" disabled={busy === e.id} onClick={() => run(e.id, { id: e.id, status: 'active' })}>{busy === e.id ? 'Saving…' : 'Re-activate'}</button>}
+          </div>
+        );
+      })}
+      <div className="flex gap-2" style={{ marginTop: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div className="input-group" style={{ flex: 1, minWidth: 220 }}>
+          <label className="input-label" htmlFor="enrol-add">Enrol in module</label>
+          <select id="enrol-add" className="input-field" value={moduleId} onChange={e => setModuleId(e.target.value)}>
+            <option value="">Choose a module…</option>
+            {available.map(m => <option key={m.id} value={m.id}>{m.code} — {m.name} ({m.enrolled}/{m.capacity})</option>)}
+          </select>
+        </div>
+        <button className="btn btn-primary" disabled={!moduleId || busy === 'add'} onClick={() => run('add', { studentId: student.id, moduleId })}>
+          {busy === 'add' ? 'Saving…' : 'Enrol'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
 
 export default function AdminStudents() {
-  const { users, programmes, enrolments, riskCases, exportToCsv, addToast } = useData();
+  const { users, enrolments, riskCases, exportToCsv } = useData();
+  const [managing, setManaging] = useState(null);
   const [search, setSearch] = useState('');
-  const [showModal, setShowModal] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [formError, setFormError] = useState('');
-
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    password: '',
-    programme: 'BSc Computer Science',
-    year: '1',
-  });
 
   const students = users.filter(u => u.role === 'student');
   const filtered = students.filter(s =>
@@ -35,43 +73,6 @@ export default function AdminStudents() {
     exportToCsv('unisphere_registered_students', headers, rows);
   };
 
-  const handleRegisterSubmit = async (e) => {
-    e.preventDefault();
-    setFormError('');
-    setLoading(true);
-
-    try {
-      const res = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
-      });
-      const data = await res.json();
-
-      if (res.ok && data.success) {
-        addToast({
-          type: 'success',
-          title: 'Student Registered',
-          body: `${data.user.name} (${data.user.studentId}) successfully registered in ${data.user.programme}.`
-        });
-        setShowModal(false);
-        setFormData({
-          name: '',
-          email: '',
-          password: '',
-          programme: programmes[0]?.name || 'BSc Computer Science',
-          year: '1',
-        });
-      } else {
-        setFormError(data.error || 'Failed to register student.');
-      }
-    } catch (err) {
-      setFormError('Failed to connect to registration server.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div>
       <PageHeader
@@ -82,9 +83,9 @@ export default function AdminStudents() {
             <button className="btn btn-ghost btn-sm" onClick={handleExportCsv}>
               <Download size={14} /> Export CSV
             </button>
-            <button className="btn btn-primary btn-sm" onClick={() => setShowModal(true)}>
-              <UserPlus size={14} /> Register Student
-            </button>
+            <Link className="btn btn-primary btn-sm" to="/admin/applications" title="Students are registered by approving an application">
+              <UserPlus size={14} /> Review applications
+            </Link>
           </div>
         }
       />
@@ -114,17 +115,18 @@ export default function AdminStudents() {
                   <th>Year</th>
                   <th>Enrolments</th>
                   <th>Academic Status</th>
+                  <th><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map(s => {
-                  const enrolCount = enrolments.filter(e => e.studentId === s.id).length;
+                  const enrolCount = enrolments.filter(e => e.studentId === s.id && e.status === 'active').length;
                   const atRisk = riskCases.find(rc => rc.studentId === s.id);
                   return (
                     <tr key={s.id}>
                       <td>
                         <div className="flex items-center gap-2">
-                          <div className="avatar" style={{ width: 32, height: 32, background: 'var(--gold)', color: 'var(--navy)', fontSize: 12 }}>
+                          <div className="avatar" style={{ width: 32, height: 32, background: '#d9e8c1', color: '#34503a', fontSize: 12 }}>
                             {s.avatar}
                           </div>
                           <div>
@@ -148,6 +150,7 @@ export default function AdminStudents() {
                           <span className="badge badge-success">Active</span>
                         )}
                       </td>
+                      <td><button className="btn btn-ghost btn-sm" onClick={() => setManaging(s)} aria-label={`Manage modules for ${s.name}`}>Modules</button></td>
                     </tr>
                   );
                 })}
@@ -157,110 +160,7 @@ export default function AdminStudents() {
         </div>
       </div>
 
-      {/* Admin Register Student Modal */}
-      {showModal && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(15, 31, 61, 0.6)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16
-        }}>
-          <div className="card" style={{ maxWidth: 500, width: '100%', position: 'relative' }}>
-            <div className="flex items-center justify-between" style={{ marginBottom: 16, borderBottom: '1px solid var(--surface-dark)', paddingBottom: 12 }}>
-              <div className="flex items-center gap-2">
-                <UserPlus size={18} color="var(--navy)" />
-                <h3 style={{ margin: 0 }}>Register New Student</h3>
-              </div>
-              <button
-                className="btn btn-ghost btn-sm"
-                onClick={() => setShowModal(false)}
-                style={{ padding: 4 }}
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <form onSubmit={handleRegisterSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div className="input-group">
-                <label className="input-label">Full Name</label>
-                <input
-                  className="input-field"
-                  required
-                  placeholder="e.g. Nandi Madlala"
-                  value={formData.name}
-                  onChange={e => setFormData({ ...formData, name: e.target.value })}
-                />
-              </div>
-
-              <div className="input-group">
-                <label className="input-label">Email Address</label>
-                <input
-                  className="input-field"
-                  type="email"
-                  required
-                  placeholder="student@unisphere.ac.za"
-                  value={formData.email}
-                  onChange={e => setFormData({ ...formData, email: e.target.value })}
-                />
-              </div>
-
-              <div className="input-group">
-                <label className="input-label">Initial Password</label>
-                <input
-                  className="input-field"
-                  type="password"
-                  required
-                  placeholder="Set initial login password"
-                  value={formData.password}
-                  onChange={e => setFormData({ ...formData, password: e.target.value })}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 110px', gap: 12 }}>
-                <div className="input-group">
-                  <label className="input-label">Degree Programme</label>
-                  <select
-                    className="input-field"
-                    value={formData.programme}
-                    onChange={e => setFormData({ ...formData, programme: e.target.value })}
-                  >
-                    {programmes.map(p => (
-                      <option key={p.id} value={p.name}>{p.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="input-group">
-                  <label className="input-label">Year of Study</label>
-                  <select
-                    className="input-field"
-                    value={formData.year}
-                    onChange={e => setFormData({ ...formData, year: e.target.value })}
-                  >
-                    <option value="1">Year 1</option>
-                    <option value="2">Year 2</option>
-                    <option value="3">Year 3</option>
-                    <option value="4">Year 4</option>
-                  </select>
-                </div>
-              </div>
-
-              {formError && (
-                <div style={{ background: '#fee2e2', border: '1px solid #fecaca', padding: '10px 14px', borderRadius: 'var(--radius-md)', fontSize: 13, color: 'var(--danger)' }}>
-                  {formError}
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2" style={{ marginTop: 8, paddingTop: 12, borderTop: '1px solid var(--surface-dark)' }}>
-                <button type="button" className="btn btn-ghost" onClick={() => setShowModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={loading}>
-                  {loading ? 'Registering…' : 'Complete Registration'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {managing && <EnrolmentManager student={managing} onClose={() => setManaging(null)} />}
     </div>
   );
 }

@@ -2,31 +2,32 @@ import { useState } from 'react';
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
-import { MODULES, ASSESSMENTS, USERS, ENROLMENTS } from '../../data/seed';
 import { Plus, Save } from 'lucide-react';
 
 export default function LecturerGrades() {
   const { user } = useAuth();
-  const { grades, addGrade, addAnnouncement } = useData();
-  const [selectedModule, setSelectedModule] = useState('m1');
-  const [selectedAssessment, setSelectedAssessment] = useState('a1');
+  const { users, modules, enrolments, assessments, grades, addGrade } = useData();
+  const myModules = modules.filter(m => m.lecturer === user?.id);
+  const [selectedModule, setSelectedModule] = useState(myModules[0]?.id || 'm1');
+  const [selectedAssessment, setSelectedAssessment] = useState('');
   const [gradeForm, setGradeForm] = useState({ studentId: '', mark: '', feedback: '' });
   const [showForm, setShowForm] = useState(false);
 
-  const myModules = MODULES.filter(m => m.lecturer === user?.id);
-  const moduleAssessments = ASSESSMENTS.filter(a => a.moduleId === selectedModule);
-  const moduleStudents = ENROLMENTS.filter(e => e.moduleId === selectedModule).map(e => USERS.find(u => u.id === e.studentId)).filter(Boolean);
+  const activeModule = selectedModule || myModules[0]?.id || 'm1';
+  const moduleAssessments = assessments.filter(a => a.moduleId === activeModule);
+  const moduleStudents = enrolments.filter(e => e.moduleId === activeModule).map(e => users.find(u => u.id === e.studentId)).filter(Boolean);
 
   const getGrade = (assessmentId, studentId) => grades.find(g => g.assessmentId === assessmentId && g.studentId === studentId);
 
-  const handleSaveGrade = () => {
+  const handleSaveGrade = async () => {
     if (!gradeForm.studentId || gradeForm.mark === '') return;
-    addGrade(selectedAssessment, gradeForm.studentId, Number(gradeForm.mark), gradeForm.feedback);
+    // Keep the form open with the entered values if the server rejects the grade.
+    if (!(await addGrade(selectedAssessment, gradeForm.studentId, Number(gradeForm.mark), gradeForm.feedback))) return;
     setGradeForm({ studentId: '', mark: '', feedback: '' });
     setShowForm(false);
   };
 
-  const assessment = ASSESSMENTS.find(a => a.id === selectedAssessment);
+  const assessment = assessments.find(a => a.id === selectedAssessment);
   const getPercent = (mark) => assessment ? Math.round((mark / assessment.totalMarks) * 100) : 0;
 
   return (

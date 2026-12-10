@@ -1,12 +1,13 @@
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
-import { MODULES, ENROLMENTS, TIMETABLE } from '../../data/seed';
+import { useData } from '../../contexts/DataContext';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-const COLORS = { lecture: { bg: '#e8ecf7', border: 'var(--navy)', text: 'var(--navy)' }, tutorial: { bg: '#fdf4e0', border: 'var(--gold)', text: '#92400e' } };
+const COLORS = { lecture: { bg: '#dff0e6', border: 'var(--navy)', text: 'var(--navy)' }, tutorial: { bg: '#f3f8e5', border: '#9db675', text: '#3d5c30' } };
 
 export default function StudentTimetable() {
   const { user } = useAuth();
+  const { modules: MODULES, enrolments: ENROLMENTS, timetable: TIMETABLE } = useData();
   const myModuleIds = ENROLMENTS.filter(e => e.studentId === user?.id).map(e => e.moduleId);
   const myTimetable = TIMETABLE.filter(t => myModuleIds.includes(t.moduleId));
 

@@ -2,13 +2,14 @@ import { useState, useRef, useEffect } from 'react';
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
-import { USERS } from '../../data/seed';
 import { Send, Plus } from 'lucide-react';
 
 export default function AdminMessages() {
   const { user } = useAuth();
-  const { messages, sendMessage } = useData();
+  const { users, messages, sendMessage, markConversationRead } = useData();
   const [selectedContact, setSelectedContact] = useState(null);
+  // Opening a conversation (or receiving a message in it) saves its read status to the database.
+  useEffect(() => { if (selectedContact) markConversationRead(selectedContact); }, [selectedContact, messages, markConversationRead]);
   const [newMsg, setNewMsg] = useState('');
   const [showCompose, setShowCompose] = useState(false);
   const [composeTo, setComposeTo] = useState('');
@@ -24,20 +25,20 @@ export default function AdminMessages() {
     convos[otherId].push(m);
   });
 
-  const contacts = USERS.filter(u => u.id !== user?.id);
+  const contacts = users.filter(u => u.id !== user?.id);
   const convoMsgs = selectedContact ? (convos[selectedContact] || []).sort((a,b) => new Date(a.timestamp) - new Date(b.timestamp)) : [];
-  const contactUser = selectedContact ? USERS.find(u => u.id === selectedContact) : null;
+  const contactUser = selectedContact ? users.find(u => u.id === selectedContact) : null;
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [convoMsgs.length]);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!newMsg.trim() || !selectedContact) return;
-    sendMessage(user.id, selectedContact, 'Admin message', newMsg.trim());
-    setNewMsg('');
+    // Clear the input only once the server has saved the message; keep it for retry otherwise.
+    if (await sendMessage(user.id, selectedContact, 'Admin message', newMsg.trim())) setNewMsg('');
   };
-  const handleCompose = () => {
+  const handleCompose = async () => {
     if (!composeTo || !composeSubject || !composeBody) return;
-    sendMessage(user.id, composeTo, composeSubject, composeBody);
+    if (!(await sendMessage(user.id, composeTo, composeSubject, composeBody))) return;
     setShowCompose(false); setComposeTo(''); setComposeSubject(''); setComposeBody('');
     setSelectedContact(composeTo);
   };
@@ -50,7 +51,7 @@ export default function AdminMessages() {
         <div className="card" style={{ padding: 0, display: 'flex', height: 560, overflow: 'hidden' }}>
           <div style={{ width: 240, borderRight: '1px solid var(--surface-dark)', overflowY: 'auto' }}>
             {Object.entries(convos).map(([id, msgs]) => {
-              const c = USERS.find(u => u.id === id);
+              const c = users.find(u => u.id === id);
               const last = [...msgs].sort((a,b) => new Date(b.timestamp)-new Date(a.timestamp))[0];
               return (
                 <div key={id} onClick={() => setSelectedContact(id)}

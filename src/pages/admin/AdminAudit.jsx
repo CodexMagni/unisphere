@@ -1,52 +1,88 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Shield, RefreshCw } from 'lucide-react';
 import PageHeader from '../../components/PageHeader';
-import { Shield } from 'lucide-react';
+import { api, formatDateTime } from '../../lib/api';
 
-const AUDIT_LOGS = [
-  { id: 1, actor: 'Admin Mokoena', action: 'Application status changed to accepted', target: 'Sipho Mahlangu (app3)', timestamp: '2025-04-20T11:32:00', category: 'admissions' },
-  { id: 2, actor: 'System', action: 'Risk case created for student STU-10087', target: 'Thembi Sithole', timestamp: '2025-04-14T08:00:00', category: 'risk' },
-  { id: 3, actor: 'Admin Mokoena', action: 'Application status changed to rejected', target: 'Precious Moloi (app4)', timestamp: '2025-04-10T14:15:00', category: 'admissions' },
-  { id: 4, actor: 'Prof. Dlamini', action: 'Grade recorded for CSC201 Assignment 1', target: 'Thabo Nkosi', timestamp: '2025-03-20T10:00:00', category: 'academic' },
-  { id: 5, actor: 'Officer Khumalo', action: 'Intervention logged for risk case rc2', target: 'Thembi Sithole', timestamp: '2025-04-14T09:30:00', category: 'support' },
-  { id: 6, actor: 'System', action: 'Email delivery failed after 3 retries', target: 'nomvula@gmail.com', timestamp: '2025-04-10T10:30:00', category: 'email' },
-  { id: 7, actor: 'Prof. Dlamini', action: 'Announcement posted', target: 'CSC201', timestamp: '2025-04-08T07:45:00', category: 'academic' },
-];
-
-const CAT_BADGES = {
-  admissions: 'badge-info',
-  risk: 'badge-warning',
-  academic: 'badge-success',
-  support: 'badge-neutral',
-  email: 'badge-danger',
+const CATEGORY = {
+  application: { label: 'Admissions', badge: 'info' },
+  file: { label: 'Documents', badge: 'navy' },
+  user: { label: 'Accounts', badge: 'neutral' },
+  grade: { label: 'Academic', badge: 'success' },
+  assessment: { label: 'Academic', badge: 'success' },
+  attendance: { label: 'Academic', badge: 'success' },
+  material: { label: 'Academic', badge: 'success' },
+  announcement: { label: 'Academic', badge: 'success' },
+  module: { label: 'Curriculum', badge: 'neutral' },
+  programme: { label: 'Curriculum', badge: 'neutral' },
+  term: { label: 'Curriculum', badge: 'neutral' },
+  enrolment: { label: 'Enrolment', badge: 'info' },
+  risk_case: { label: 'Support', badge: 'warning' },
+  email: { label: 'Email', badge: 'danger' },
+  system: { label: 'System', badge: 'neutral' },
 };
 
+const TYPES = ['', 'application', 'file', 'user', 'grade', 'module', 'risk_case', 'email'];
+
 export default function AdminAudit() {
+  const [state, setState] = useState({ loading: true, error: '', rows: [] });
+  const [type, setType] = useState('');
+
+  const load = useCallback(async () => {
+    setState(s => ({ ...s, loading: true }));
+    try {
+      const rows = await api(`/api/audit${type ? `?entityType=${type}` : ''}`);
+      setState({ loading: false, error: '', rows });
+    } catch (e) {
+      setState({ loading: false, error: e.message, rows: [] });
+    }
+  }, [type]);
+  useEffect(() => { load(); }, [load]);
+
   return (
     <div>
-      <PageHeader title="Audit Log" subtitle="Immutable record of all system actions" />
+      <PageHeader title="Audit Log" subtitle="Append-only record of administrative and academic actions"
+        actions={<button className="btn btn-ghost btn-sm" onClick={load}><RefreshCw size={14} /> Refresh</button>} />
       <div className="page-body">
-        <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 'var(--radius-lg)', padding: '12px 18px', marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center', fontSize: 13, color: '#065f46' }}>
-          <Shield size={16} />
-          Audit logs are read-only and cannot be modified or deleted.
+        <div style={{ background: 'var(--success-bg)', border: '1px solid var(--success-border)', borderRadius: 'var(--radius-lg)', padding: '12px 18px', marginBottom: 20, display: 'flex', gap: 10, alignItems: 'center', fontSize: 12, color: '#1e5c3a' }}>
+          <Shield size={16} aria-hidden />
+          Entries are written by the server and cannot be edited or deleted from the application. Showing the latest 500.
+        </div>
+        <div className="input-group" style={{ maxWidth: 260, marginBottom: 16 }}>
+          <label className="input-label" htmlFor="audit-type">Filter</label>
+          <select id="audit-type" className="input-field" value={type} onChange={e => setType(e.target.value)}>
+            {TYPES.map(t => <option key={t} value={t}>{t ? (CATEGORY[t]?.label || t) + ` (${t})` : 'All activity'}</option>)}
+          </select>
         </div>
         <div className="card" style={{ padding: 0 }}>
-          <div className="table-wrapper">
-            <table>
-              <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Target</th><th>Category</th></tr></thead>
-              <tbody>
-                {AUDIT_LOGS.sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp)).map(log => (
-                  <tr key={log.id}>
-                    <td style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                      {new Date(log.timestamp).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                    </td>
-                    <td style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>{log.actor}</td>
-                    <td style={{ fontSize: 13 }}>{log.action}</td>
-                    <td style={{ fontSize: 13, color: 'var(--text-muted)' }}>{log.target}</td>
-                    <td><span className={`badge ${CAT_BADGES[log.category]}`}>{log.category}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {state.error && <div className="form-error" role="alert" style={{ margin: 16 }}>{state.error}</div>}
+          {state.loading && <p className="form-hint" style={{ padding: 16 }} aria-busy="true">Loading…</p>}
+          {!state.loading && !state.error && state.rows.length === 0 && <div className="empty-state"><h3>No activity yet</h3></div>}
+          {state.rows.length > 0 && (
+            <div className="table-wrapper">
+              <table>
+                <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Record</th><th>Category</th></tr></thead>
+                <tbody>
+                  {state.rows.map(log => {
+                    const cat = CATEGORY[log.entityType] || { label: log.entityType, badge: 'neutral' };
+                    const d = log.details || {};
+                    return (
+                      <tr key={log.id}>
+                        <td style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{formatDateTime(log.timestamp)}</td>
+                        <td style={{ fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap' }}>{log.actor}</td>
+                        <td style={{ fontSize: 13 }}>
+                          {log.action.replace(/[._]/g, ' ')}
+                          {d.from && d.to && <span className="form-hint"> ({d.from} → {d.to})</span>}
+                          {d.reason && <div className="form-hint">Reason: {d.reason}</div>}
+                        </td>
+                        <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>{d.applicationId || log.entityId || '—'}</td>
+                        <td><span className={`badge badge-${cat.badge}`}>{cat.label}</span></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
     </div>

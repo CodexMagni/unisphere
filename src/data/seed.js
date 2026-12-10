@@ -1,10 +1,172 @@
 // UniSphere Seed Data — All fictional
 
 export const USERS = [
-  { id: 'u1', name: 'Dr. Admin Mokoena', email: 'admin@unisphere.ac.za', password: 'Admin@123', role: 'admin', avatar: 'AM', faculty: null },
-  { id: 'u2', name: 'Prof. Sarah Dlamini', email: 'lecturer@unisphere.ac.za', password: 'Lecture@123', role: 'lecturer', avatar: 'SD', faculty: 'Computing & ICT', modules: ['m1','m2','m3','m4'] },
+  // Administrator
+  { id: 'u1', name: 'Dr. Admin Mokoena', email: 'admin@unisphere.ac.za', password: 'Admin@123', role: 'admin', avatar: 'AM', faculty: 'Executive Management' },
+  
+  // Student Success Officer
+  { id: 'u4', name: 'Officer Zanele Khumalo', email: 'success@unisphere.ac.za', password: 'Success@123', role: 'success_officer', avatar: 'ZK', faculty: 'Student Affairs' },
+
+  // Faculty Lecturers & Department Heads (12 Lecturers covering all 12 degree programmes)
+  {
+    id: 'u2',
+    name: 'Prof. Sarah Dlamini',
+    email: 'lecturer@unisphere.ac.za',
+    password: 'Lecture@123',
+    role: 'lecturer',
+    avatar: 'SD',
+    faculty: 'Computing & ICT',
+    title: 'Head of Computing & Senior Lecturer',
+    office: 'Turing Hall, Room 304',
+    phone: '+27 11 555 0101',
+    modules: ['m1', 'm2', 'm3', 'm4', 'm5']
+  },
+  {
+    id: 'u7',
+    name: 'Dr. Marcus Vance',
+    email: 'marcus.vance@unisphere.ac.za',
+    password: 'Lecture@123',
+    role: 'lecturer',
+    avatar: 'MV',
+    faculty: 'Engineering & Built Environment',
+    title: 'Associate Professor of Software Systems',
+    office: 'Lovelace Eng Block, Lab 2B',
+    phone: '+27 11 555 0102',
+    modules: ['m6', 'm7', 'm8']
+  },
+  {
+    id: 'u8',
+    name: 'Dr. Nomsa Buthelezi',
+    email: 'nomsa.buthelezi@unisphere.ac.za',
+    password: 'Lecture@123',
+    role: 'lecturer',
+    avatar: 'NB',
+    faculty: 'Commerce & Management Sciences',
+    title: 'Senior Lecturer in Enterprise Information Systems',
+    office: 'Commerce Quad, Room 112',
+    phone: '+27 11 555 0103',
+    modules: ['m9', 'm10']
+  },
+  {
+    id: 'u9',
+    name: 'Prof. Kevin Naidoo',
+    email: 'kevin.naidoo@unisphere.ac.za',
+    password: 'Lecture@123',
+    role: 'lecturer',
+    avatar: 'KN',
+    faculty: 'Computing & ICT',
+    title: 'Professor of Artificial Intelligence & Statistics',
+    office: 'Data Innovation Center, Suite 4',
+    phone: '+27 11 555 0104',
+    modules: ['m11', 'm12']
+  },
+  {
+    id: 'u10',
+    name: 'Dr. Tariq Al-Mansoor',
+    email: 'tariq.mansoor@unisphere.ac.za',
+    password: 'Lecture@123',
+    role: 'lecturer',
+    avatar: 'TM',
+    faculty: 'Computing & ICT',
+    title: 'Principal Lecturer in Cyber Defense & Cryptography',
+    office: 'Cyber Range Security Lab 1',
+    phone: '+27 11 555 0105',
+    modules: ['m13', 'm14']
+  },
+  {
+    id: 'u11',
+    name: 'Prof. Pieter Van Der Merwe',
+    email: 'pieter.vandermerwe@unisphere.ac.za',
+    password: 'Lecture@123',
+    role: 'lecturer',
+    avatar: 'PV',
+    faculty: 'Engineering & Built Environment',
+    title: 'Chair of Mechatronics & Mechanical Design',
+    office: 'Robotics Workshop B, Room 10',
+    phone: '+27 11 555 0106',
+    modules: ['m15', 'm16']
+  },
+  {
+    id: 'u12',
+    name: 'Dr. Elena Rostova',
+    email: 'elena.rostova@unisphere.ac.za',
+    password: 'Lecture@123',
+    role: 'lecturer',
+    avatar: 'ER',
+    faculty: 'Engineering & Built Environment',
+    title: 'Senior Lecturer in Power Systems & Microelectronics',
+    office: 'High Voltage Lab, Room 201',
+    phone: '+27 11 555 0107',
+    modules: ['m17', 'm18']
+  },
+  {
+    id: 'u13',
+    name: 'Prof. Siphiwe Khumalo (CA)',
+    email: 'siphiwe.khumalo@unisphere.ac.za',
+    password: 'Lecture@123',
+    role: 'lecturer',
+    avatar: 'SK',
+    faculty: 'Commerce & Management Sciences',
+    title: 'Professor of Accounting & Taxation',
+    office: 'Accountancy Wing, Office 22',
+    phone: '+27 11 555 0108',
+    modules: ['m19', 'm20']
+  },
+  {
+    id: 'u14',
+    name: 'Dr. Amanda Venter',
+    email: 'amanda.venter@unisphere.ac.za',
+    password: 'Lecture@123',
+    role: 'lecturer',
+    avatar: 'AV',
+    faculty: 'Commerce & Management Sciences',
+    title: 'Senior Lecturer in Strategic Management & Marketing',
+    office: 'Management Building, Room 310',
+    phone: '+27 11 555 0109',
+    modules: ['m21', 'm22']
+  },
+  {
+    id: 'u15',
+    name: 'Dr. Thandiwe Mabaso',
+    email: 'thandiwe.mabaso@unisphere.ac.za',
+    password: 'Lecture@123',
+    role: 'lecturer',
+    avatar: 'TM',
+    faculty: 'Health Sciences',
+    title: 'Director of Clinical Nursing Sciences',
+    office: 'Health Sciences Clinical Wing, Office 5',
+    phone: '+27 11 555 0110',
+    modules: ['m23', 'm24']
+  },
+  {
+    id: 'u16',
+    name: 'Prof. David Chen',
+    email: 'david.chen@unisphere.ac.za',
+    password: 'Lecture@123',
+    role: 'lecturer',
+    avatar: 'DC',
+    faculty: 'Health Sciences',
+    title: 'Head of Pharmacotherapy & Drug Development',
+    office: 'Pharmacology Complex, Lab 4',
+    phone: '+27 11 555 0111',
+    modules: ['m25', 'm26']
+  },
+  {
+    id: 'u17',
+    name: 'Adv. Lindiwe Sisulu',
+    email: 'lindiwe.sisulu@unisphere.ac.za',
+    password: 'Lecture@123',
+    role: 'lecturer',
+    avatar: 'LS',
+    faculty: 'Law & Humanities',
+    title: 'Senior Counsel & Dean of Law Studies',
+    office: 'Law Chambers, Suite 101',
+    phone: '+27 11 555 0112',
+    modules: ['m27', 'm28']
+  },
+
+  // Enrolled Students
   { id: 'u3', name: 'Thabo Nkosi', email: 'student@unisphere.ac.za', studentEmail: 'st1042@unisphere.com', password: 'Student@123', role: 'student', avatar: 'TN', studentId: 'ST-1042', programme: 'BSc Computer Science', year: 2, personalEmail: 'thabo.nkosi@gmail.com', phone: '+27 72 345 6789' },
-  { id: 'u4', name: 'Officer Zanele Khumalo', email: 'success@unisphere.ac.za', password: 'Success@123', role: 'success_officer', avatar: 'ZK', faculty: 'All' },
   { id: 'u5', name: 'Thembi Sithole', email: 'thembi@unisphere.ac.za', studentEmail: 'st1087@unisphere.com', password: 'Student@123', role: 'student', avatar: 'TS', studentId: 'ST-1087', programme: 'BSc Computer Science', year: 2, personalEmail: 'thembi.sithole@gmail.com', phone: '+27 83 234 5678' },
   { id: 'u6', name: 'Ayanda Mthembu', email: 'ayanda@unisphere.ac.za', studentEmail: 'st1113@unisphere.com', password: 'Student@123', role: 'student', avatar: 'AM', studentId: 'ST-1113', programme: 'BEng Software Engineering', year: 1, personalEmail: 'ayanda.m@gmail.com', phone: '+27 71 890 1234' },
 ];
@@ -181,70 +343,88 @@ export const PROGRAMMES = [
 ];
 
 export const MODULES = [
-  // Computer Science & ICT
+  // 1. BSc Computer Science (p1) — Lectured by Prof. Sarah Dlamini (u2)
   { id: 'm1', code: 'CSC201', name: 'Data Structures & Algorithms', credits: 20, semester: 1, year: 2, programme: 'p1', lecturer: 'u2', capacity: 60, enrolled: 54 },
   { id: 'm2', code: 'CSC202', name: 'Database Systems & SQL', credits: 20, semester: 1, year: 2, programme: 'p1', lecturer: 'u2', capacity: 60, enrolled: 58 },
   { id: 'm3', code: 'CSC203', name: 'Operating Systems & Concurrency', credits: 20, semester: 2, year: 2, programme: 'p1', lecturer: 'u2', capacity: 55, enrolled: 49 },
   { id: 'm4', code: 'CSC101', name: 'Introduction to Programming (Python & C++)', credits: 20, semester: 1, year: 1, programme: 'p1', lecturer: 'u2', capacity: 80, enrolled: 78 },
-  { id: 'm5', code: 'MAT201', name: 'Discrete Mathematics & Logic', credits: 20, semester: 1, year: 2, programme: 'p1', lecturer: null, capacity: 60, enrolled: 52 },
+  { id: 'm5', code: 'MAT201', name: 'Discrete Mathematics & Logic', credits: 20, semester: 1, year: 2, programme: 'p1', lecturer: 'u2', capacity: 60, enrolled: 52 },
   
-  // Software Engineering
-  { id: 'm6', code: 'SEN101', name: 'Software Engineering Principles', credits: 20, semester: 1, year: 1, programme: 'p2', lecturer: 'u2', capacity: 60, enrolled: 45 },
-  { id: 'm7', code: 'SEN201', name: 'Design Patterns & Enterprise Architecture', credits: 20, semester: 1, year: 2, programme: 'p2', lecturer: 'u2', capacity: 50, enrolled: 40 },
-  { id: 'm8', code: 'SEN301', name: 'Distributed Systems & Cloud DevOps', credits: 20, semester: 1, year: 3, programme: 'p2', lecturer: 'u2', capacity: 45, enrolled: 38 },
+  // 2. BEng Software Engineering (p2) — Lectured by Dr. Marcus Vance (u7)
+  { id: 'm6', code: 'SEN101', name: 'Software Engineering Principles', credits: 20, semester: 1, year: 1, programme: 'p2', lecturer: 'u7', capacity: 60, enrolled: 45 },
+  { id: 'm7', code: 'SEN201', name: 'Design Patterns & Enterprise Architecture', credits: 20, semester: 1, year: 2, programme: 'p2', lecturer: 'u7', capacity: 50, enrolled: 40 },
+  { id: 'm8', code: 'SEN301', name: 'Distributed Systems & Cloud DevOps', credits: 20, semester: 1, year: 3, programme: 'p2', lecturer: 'u7', capacity: 45, enrolled: 38 },
 
-  // Information Systems
-  { id: 'm9', code: 'IFS101', name: 'Business Information Systems', credits: 20, semester: 1, year: 1, programme: 'p3', lecturer: null, capacity: 70, enrolled: 65 },
-  { id: 'm10', code: 'IFS201', name: 'Enterprise ERP & Business Process Modeling', credits: 20, semester: 1, year: 2, programme: 'p3', lecturer: null, capacity: 60, enrolled: 55 },
+  // 3. BCom Information Systems (p3) — Lectured by Dr. Nomsa Buthelezi (u8)
+  { id: 'm9', code: 'IFS101', name: 'Business Information Systems', credits: 20, semester: 1, year: 1, programme: 'p3', lecturer: 'u8', capacity: 70, enrolled: 65 },
+  { id: 'm10', code: 'IFS201', name: 'Enterprise ERP & Business Process Modeling', credits: 20, semester: 1, year: 2, programme: 'p3', lecturer: 'u8', capacity: 60, enrolled: 55 },
 
-  // Data Science & AI
-  { id: 'm11', code: 'DAT101', name: 'Introduction to Data Science & R', credits: 20, semester: 1, year: 1, programme: 'p4', lecturer: 'u2', capacity: 60, enrolled: 50 },
-  { id: 'm12', code: 'DAT201', name: 'Machine Learning & Neural Networks', credits: 20, semester: 1, year: 2, programme: 'p4', lecturer: 'u2', capacity: 50, enrolled: 48 },
+  // 4. BSc Data Science & AI (p4) — Lectured by Prof. Kevin Naidoo (u9)
+  { id: 'm11', code: 'DAT101', name: 'Introduction to Data Science & R', credits: 20, semester: 1, year: 1, programme: 'p4', lecturer: 'u9', capacity: 60, enrolled: 50 },
+  { id: 'm12', code: 'DAT201', name: 'Machine Learning & Neural Networks', credits: 20, semester: 1, year: 2, programme: 'p4', lecturer: 'u9', capacity: 50, enrolled: 48 },
 
-  // Cybersecurity
-  { id: 'm13', code: 'SEC101', name: 'Network Security Fundamentals', credits: 20, semester: 1, year: 1, programme: 'p5', lecturer: null, capacity: 55, enrolled: 42 },
-  { id: 'm14', code: 'SEC201', name: 'Ethical Hacking & Penetration Testing', credits: 20, semester: 1, year: 2, programme: 'p5', lecturer: null, capacity: 45, enrolled: 39 },
+  // 5. BSc Cybersecurity (p5) — Lectured by Dr. Tariq Al-Mansoor (u10)
+  { id: 'm13', code: 'SEC101', name: 'Network Security Fundamentals', credits: 20, semester: 1, year: 1, programme: 'p5', lecturer: 'u10', capacity: 55, enrolled: 42 },
+  { id: 'm14', code: 'SEC201', name: 'Ethical Hacking & Penetration Testing', credits: 20, semester: 1, year: 2, programme: 'p5', lecturer: 'u10', capacity: 45, enrolled: 39 },
 
-  // Mechanical & Mechatronics
-  { id: 'm15', code: 'MEC101', name: 'Engineering Mechanics & Statics', credits: 20, semester: 1, year: 1, programme: 'p6', lecturer: null, capacity: 60, enrolled: 52 },
-  { id: 'm16', code: 'MEC201', name: 'Robotics, Sensors & Microcontrollers', credits: 20, semester: 1, year: 2, programme: 'p6', lecturer: null, capacity: 50, enrolled: 44 },
+  // 6. BEng Mechanical & Mechatronics (p6) — Lectured by Prof. Pieter Van Der Merwe (u11)
+  { id: 'm15', code: 'MEC101', name: 'Engineering Mechanics & Statics', credits: 20, semester: 1, year: 1, programme: 'p6', lecturer: 'u11', capacity: 60, enrolled: 52 },
+  { id: 'm16', code: 'MEC201', name: 'Robotics, Sensors & Microcontrollers', credits: 20, semester: 1, year: 2, programme: 'p6', lecturer: 'u11', capacity: 50, enrolled: 44 },
 
-  // Electrical & Electronics
-  { id: 'm17', code: 'ELE101', name: 'Circuit Analysis & Digital Logic', credits: 20, semester: 1, year: 1, programme: 'p7', lecturer: null, capacity: 60, enrolled: 51 },
-  { id: 'm18', code: 'ELE201', name: 'Electromagnetics & Power Grids', credits: 20, semester: 1, year: 2, programme: 'p7', lecturer: null, capacity: 50, enrolled: 43 },
+  // 7. BSc Electrical & Electronics (p7) — Lectured by Dr. Elena Rostova (u12)
+  { id: 'm17', code: 'ELE101', name: 'Circuit Analysis & Digital Logic', credits: 20, semester: 1, year: 1, programme: 'p7', lecturer: 'u12', capacity: 60, enrolled: 51 },
+  { id: 'm18', code: 'ELE201', name: 'Electromagnetics & Power Grids', credits: 20, semester: 1, year: 2, programme: 'p7', lecturer: 'u12', capacity: 50, enrolled: 43 },
 
-  // Accounting Sciences
-  { id: 'm19', code: 'ACC101', name: 'Financial Accounting 1A', credits: 20, semester: 1, year: 1, programme: 'p8', lecturer: null, capacity: 80, enrolled: 75 },
-  { id: 'm20', code: 'ACC201', name: 'Corporate Taxation & Auditing', credits: 20, semester: 1, year: 2, programme: 'p8', lecturer: null, capacity: 70, enrolled: 68 },
+  // 8. BCom Accounting Sciences (p8) — Lectured by Prof. Siphiwe Khumalo (u13)
+  { id: 'm19', code: 'ACC101', name: 'Financial Accounting 1A', credits: 20, semester: 1, year: 1, programme: 'p8', lecturer: 'u13', capacity: 80, enrolled: 75 },
+  { id: 'm20', code: 'ACC201', name: 'Corporate Taxation & Auditing', credits: 20, semester: 1, year: 2, programme: 'p8', lecturer: 'u13', capacity: 70, enrolled: 68 },
 
-  // Business Administration
-  { id: 'm21', code: 'BUS101', name: 'Principles of Business Management', credits: 20, semester: 1, year: 1, programme: 'p9', lecturer: null, capacity: 90, enrolled: 85 },
-  { id: 'm22', code: 'MKT201', name: 'Strategic Brand Marketing & Consumer Insights', credits: 20, semester: 1, year: 2, programme: 'p9', lecturer: null, capacity: 80, enrolled: 72 },
+  // 9. BCom Business Administration & Marketing (p9) — Lectured by Dr. Amanda Venter (u14)
+  { id: 'm21', code: 'BUS101', name: 'Principles of Business Management', credits: 20, semester: 1, year: 1, programme: 'p9', lecturer: 'u14', capacity: 90, enrolled: 85 },
+  { id: 'm22', code: 'MKT201', name: 'Strategic Brand Marketing & Consumer Insights', credits: 20, semester: 1, year: 2, programme: 'p9', lecturer: 'u14', capacity: 80, enrolled: 72 },
 
-  // Nursing Science
-  { id: 'm23', code: 'NUR101', name: 'Human Anatomy & Clinical Physiology', credits: 20, semester: 1, year: 1, programme: 'p10', lecturer: null, capacity: 50, enrolled: 48 },
-  { id: 'm24', code: 'NUR201', name: 'Acute Clinical Nursing Practice & Pharmacology', credits: 20, semester: 1, year: 2, programme: 'p10', lecturer: null, capacity: 45, enrolled: 42 },
+  // 10. Bachelor of Nursing Science (p10) — Lectured by Dr. Thandiwe Mabaso (u15)
+  { id: 'm23', code: 'NUR101', name: 'Human Anatomy & Clinical Physiology', credits: 20, semester: 1, year: 1, programme: 'p10', lecturer: 'u15', capacity: 50, enrolled: 48 },
+  { id: 'm24', code: 'NUR201', name: 'Acute Clinical Nursing Practice & Pharmacology', credits: 20, semester: 1, year: 2, programme: 'p10', lecturer: 'u15', capacity: 45, enrolled: 42 },
 
-  // Pharmacy
-  { id: 'm25', code: 'PHA101', name: 'Pharmaceutical Chemistry & Bio-organic Systems', credits: 20, semester: 1, year: 1, programme: 'p11', lecturer: null, capacity: 50, enrolled: 46 },
-  { id: 'm26', code: 'PHA201', name: 'Clinical Pharmacotherapy & Drug Delivery', credits: 20, semester: 1, year: 2, programme: 'p11', lecturer: null, capacity: 45, enrolled: 41 },
+  // 11. Bachelor of Pharmacy (p11) — Lectured by Prof. David Chen (u16)
+  { id: 'm25', code: 'PHA101', name: 'Pharmaceutical Chemistry & Bio-organic Systems', credits: 20, semester: 1, year: 1, programme: 'p11', lecturer: 'u16', capacity: 50, enrolled: 46 },
+  { id: 'm26', code: 'PHA201', name: 'Clinical Pharmacotherapy & Drug Delivery', credits: 20, semester: 1, year: 2, programme: 'p11', lecturer: 'u16', capacity: 45, enrolled: 41 },
 
-  // Law
-  { id: 'm27', code: 'LAW101', name: 'South African Constitutional & Criminal Law', credits: 20, semester: 1, year: 1, programme: 'p12', lecturer: null, capacity: 75, enrolled: 70 },
-  { id: 'm28', code: 'LAW201', name: 'Commercial Contracts, Company Law & Dispute Resolution', credits: 20, semester: 1, year: 2, programme: 'p12', lecturer: null, capacity: 65, enrolled: 62 },
+  // 12. Bachelor of Laws (p12) — Lectured by Adv. Lindiwe Sisulu (u17)
+  { id: 'm27', code: 'LAW101', name: 'South African Constitutional & Criminal Law', credits: 20, semester: 1, year: 1, programme: 'p12', lecturer: 'u17', capacity: 75, enrolled: 70 },
+  { id: 'm28', code: 'LAW201', name: 'Commercial Contracts, Company Law & Dispute Resolution', credits: 20, semester: 1, year: 2, programme: 'p12', lecturer: 'u17', capacity: 65, enrolled: 62 },
 ];
 
 export const ENROLMENTS = [
+  // Student u3 (Thabo Nkosi) - BSc Computer Science (p1)
   { id: 'e1', studentId: 'u3', moduleId: 'm1', status: 'active' },
   { id: 'e2', studentId: 'u3', moduleId: 'm2', status: 'active' },
   { id: 'e3', studentId: 'u3', moduleId: 'm5', status: 'active' },
+  
+  // Student u5 (Thembi Sithole) - BSc Computer Science (p1)
   { id: 'e4', studentId: 'u5', moduleId: 'm1', status: 'active' },
   { id: 'e5', studentId: 'u5', moduleId: 'm2', status: 'active' },
-  { id: 'e6', studentId: 'u6', moduleId: 'm4', status: 'active' },
-  { id: 'e7', studentId: 'u6', moduleId: 'm6', status: 'active' },
+  
+  // Student u6 (Ayanda Mthembu) - BEng Software Engineering (p2)
+  { id: 'e6', studentId: 'u6', moduleId: 'm6', status: 'active' },
+  { id: 'e7', studentId: 'u6', moduleId: 'm7', status: 'active' },
+
+  // Additional enrolments across programmes for cross-course lecturer visibility
+  { id: 'e8', studentId: 'u3', moduleId: 'm9', status: 'active' },
+  { id: 'e9', studentId: 'u5', moduleId: 'm11', status: 'active' },
+  { id: 'e10', studentId: 'u6', moduleId: 'm13', status: 'active' },
+  { id: 'e11', studentId: 'u3', moduleId: 'm15', status: 'active' },
+  { id: 'e12', studentId: 'u5', moduleId: 'm17', status: 'active' },
+  { id: 'e13', studentId: 'u6', moduleId: 'm19', status: 'active' },
+  { id: 'e14', studentId: 'u3', moduleId: 'm21', status: 'active' },
+  { id: 'e15', studentId: 'u5', moduleId: 'm23', status: 'active' },
+  { id: 'e16', studentId: 'u6', moduleId: 'm25', status: 'active' },
+  { id: 'e17', studentId: 'u3', moduleId: 'm27', status: 'active' },
 ];
 
 export const ASSESSMENTS = [
+  // Computer Science
   { id: 'a1', moduleId: 'm1', title: 'Assignment 1: Sorting Algorithms', type: 'assignment', dueDate: '2025-03-15', totalMarks: 50, weight: 20 },
   { id: 'a2', moduleId: 'm1', title: 'Mid-Semester Test', type: 'test', dueDate: '2025-04-10', totalMarks: 100, weight: 30 },
   { id: 'a3', moduleId: 'm1', title: 'Assignment 2: Tree Traversals', type: 'assignment', dueDate: '2025-04-30', totalMarks: 50, weight: 20 },
@@ -252,6 +432,50 @@ export const ASSESSMENTS = [
   { id: 'a5', moduleId: 'm2', title: 'SQL Project', type: 'assignment', dueDate: '2025-03-20', totalMarks: 100, weight: 25 },
   { id: 'a6', moduleId: 'm2', title: 'Mid-Semester Test', type: 'test', dueDate: '2025-04-12', totalMarks: 100, weight: 35 },
   { id: 'a7', moduleId: 'm2', title: 'Final Exam', type: 'exam', dueDate: '2025-06-18', totalMarks: 100, weight: 40 },
+
+  // Software Engineering
+  { id: 'a8', moduleId: 'm6', title: 'Software Specification Document', type: 'assignment', dueDate: '2025-03-22', totalMarks: 100, weight: 30 },
+  { id: 'a9', moduleId: 'm6', title: 'Midterm Code Review', type: 'test', dueDate: '2025-04-15', totalMarks: 100, weight: 30 },
+
+  // Information Systems
+  { id: 'a10', moduleId: 'm9', title: 'ERP Case Study Analysis', type: 'assignment', dueDate: '2025-03-25', totalMarks: 50, weight: 25 },
+  { id: 'a11', moduleId: 'm9', title: 'Business Process Term Test', type: 'test', dueDate: '2025-04-18', totalMarks: 100, weight: 35 },
+
+  // Data Science
+  { id: 'a12', moduleId: 'm11', title: 'R Statistical Analysis Lab', type: 'assignment', dueDate: '2025-03-28', totalMarks: 50, weight: 20 },
+  { id: 'a13', moduleId: 'm12', title: 'Neural Network Model Benchmark', type: 'assignment', dueDate: '2025-04-20', totalMarks: 100, weight: 40 },
+
+  // Cybersecurity
+  { id: 'a14', moduleId: 'm13', title: 'Wireshark Packet Capture Report', type: 'assignment', dueDate: '2025-03-30', totalMarks: 50, weight: 25 },
+  { id: 'a15', moduleId: 'm14', title: 'Capture The Flag Penetration Lab', type: 'test', dueDate: '2025-04-22', totalMarks: 100, weight: 35 },
+
+  // Mechanical & Mechatronics
+  { id: 'a16', moduleId: 'm15', title: 'Bridge Truss Stress Analysis', type: 'assignment', dueDate: '2025-03-18', totalMarks: 50, weight: 20 },
+  { id: 'a17', moduleId: 'm16', title: 'Microcontroller Robotics Demo', type: 'test', dueDate: '2025-04-25', totalMarks: 100, weight: 40 },
+
+  // Electrical & Electronics
+  { id: 'a18', moduleId: 'm17', title: 'Oscilloscope Circuit Lab', type: 'assignment', dueDate: '2025-03-21', totalMarks: 50, weight: 25 },
+  { id: 'a19', moduleId: 'm18', title: 'Grid Transmission Term Test', type: 'test', dueDate: '2025-04-19', totalMarks: 100, weight: 35 },
+
+  // Accounting Sciences
+  { id: 'a20', moduleId: 'm19', title: 'Financial Statement Reconciliation', type: 'assignment', dueDate: '2025-03-19', totalMarks: 100, weight: 30 },
+  { id: 'a21', moduleId: 'm20', title: 'Corporate Tax Assessment Exam', type: 'test', dueDate: '2025-04-24', totalMarks: 100, weight: 40 },
+
+  // Business Administration
+  { id: 'a22', moduleId: 'm21', title: 'Corporate Governance Essay', type: 'assignment', dueDate: '2025-03-17', totalMarks: 50, weight: 25 },
+  { id: 'a23', moduleId: 'm22', title: 'Omnichannel Marketing Strategy', type: 'assignment', dueDate: '2025-04-21', totalMarks: 100, weight: 35 },
+
+  // Nursing Science
+  { id: 'a24', moduleId: 'm23', title: 'Human Anatomy OSCE Practical', type: 'test', dueDate: '2025-03-24', totalMarks: 100, weight: 40 },
+  { id: 'a25', moduleId: 'm24', title: 'Clinical Pharmacology Drug Calc', type: 'test', dueDate: '2025-04-26', totalMarks: 100, weight: 30 },
+
+  // Pharmacy
+  { id: 'a26', moduleId: 'm25', title: 'Bio-Organic Drug Synthesis Lab', type: 'assignment', dueDate: '2025-03-26', totalMarks: 50, weight: 25 },
+  { id: 'a27', moduleId: 'm26', title: 'Pharmacotherapy Prescription Review', type: 'test', dueDate: '2025-04-28', totalMarks: 100, weight: 35 },
+
+  // Law
+  { id: 'a28', moduleId: 'm27', title: 'Constitutional Court Case Critique', type: 'assignment', dueDate: '2025-03-27', totalMarks: 100, weight: 30 },
+  { id: 'a29', moduleId: 'm28', title: 'Commercial Contract Drafting Moot', type: 'test', dueDate: '2025-04-29', totalMarks: 100, weight: 40 },
 ];
 
 export const GRADES = [
@@ -261,6 +485,11 @@ export const GRADES = [
   { id: 'g4', assessmentId: 'a1', studentId: 'u5', mark: 28, feedback: 'Missing critical sections. Please resubmit.' },
   { id: 'g5', assessmentId: 'a2', studentId: 'u5', mark: 41, feedback: 'Very concerning result. Come to office hours immediately.' },
   { id: 'g6', assessmentId: 'a5', studentId: 'u5', mark: 35, feedback: 'SQL queries show fundamental misunderstanding.' },
+  { id: 'g7', assessmentId: 'a8', studentId: 'u6', mark: 78, feedback: 'Comprehensive requirements documentation and clean architectural diagrams.' },
+  { id: 'g8', assessmentId: 'a10', studentId: 'u3', mark: 65, feedback: 'Solid business analysis of ERP workflows.' },
+  { id: 'g9', assessmentId: 'a14', studentId: 'u6', mark: 84, feedback: 'Excellent packet dissection and malicious handshake detection.' },
+  { id: 'g10', assessmentId: 'a20', studentId: 'u6', mark: 72, feedback: 'Accurate balance sheet adjustments and IFRS compliance notes.' },
+  { id: 'g11', assessmentId: 'a28', studentId: 'u3', mark: 68, feedback: 'Well-reasoned legal jurisprudence application.' }
 ];
 
 export const ATTENDANCE = [
@@ -268,6 +497,9 @@ export const ATTENDANCE = [
   { id: 'at2', studentId: 'u3', moduleId: 'm2', attended: 22, total: 24, percentage: 91.7 },
   { id: 'at3', studentId: 'u5', moduleId: 'm1', attended: 12, total: 24, percentage: 50 },
   { id: 'at4', studentId: 'u5', moduleId: 'm2', attended: 14, total: 24, percentage: 58.3 },
+  { id: 'at5', studentId: 'u6', moduleId: 'm6', attended: 20, total: 22, percentage: 90.9 },
+  { id: 'at6', studentId: 'u3', moduleId: 'm9', attended: 16, total: 18, percentage: 88.9 },
+  { id: 'at7', studentId: 'u6', moduleId: 'm13', attended: 17, total: 18, percentage: 94.4 },
 ];
 
 export const RISK_CASES = [
@@ -310,6 +542,18 @@ export const MESSAGES = [
     body: 'Hi Thabo, I am your assigned student success officer. I noticed your recent assessment results and would like to schedule a consultation to help develop an academic support plan. When are you available this week?',
     timestamp: '2025-04-16T09:00:00', read: false
   },
+  {
+    id: 'msg4', conversationId: 'conv3', fromId: 'u6', toId: 'u7',
+    subject: 'SEN101 Design Patterns Inquiry',
+    body: 'Dear Dr. Vance, could you clarify whether we should apply the Observer or Pub/Sub pattern for the architecture deliverable?',
+    timestamp: '2025-04-22T11:00:00', read: true
+  },
+  {
+    id: 'msg5', conversationId: 'conv3', fromId: 'u7', toId: 'u6',
+    subject: 'Re: SEN101 Design Patterns Inquiry',
+    body: 'Hi Ayanda, either pattern is acceptable provided you justify your decoupling strategy in the architectural trade-off document. Good progress!',
+    timestamp: '2025-04-22T14:30:00', read: true
+  }
 ];
 
 export const NOTIFICATIONS = [
@@ -318,6 +562,8 @@ export const NOTIFICATIONS = [
   { id: 'n3', userId: 'u3', type: 'danger', title: 'Student Success Alert', body: 'Your academic success officer has sent you a message.', read: false, timestamp: '2025-04-16T09:01:00' },
   { id: 'n4', userId: 'u2', type: 'warning', title: 'At-Risk Student', body: 'Thembi Sithole (ST-1087) has been flagged for immediate review.', read: false, timestamp: '2025-04-14T08:00:00' },
   { id: 'n5', userId: 'u4', type: 'danger', title: 'High Risk Case', body: 'ST-1087 requires urgent intervention.', read: false, timestamp: '2025-04-14T08:01:00' },
+  { id: 'n6', userId: 'u7', type: 'info', title: 'Term Submissions Opened', body: 'SEN101 Design Spec portal is now receiving student submissions.', read: false, timestamp: '2025-04-20T08:00:00' },
+  { id: 'n7', userId: 'u10', type: 'warning', title: 'Cyber Lab Session', body: 'CTF Penetration Testing lab scheduled for Thursday 14:00.', read: false, timestamp: '2025-04-21T09:00:00' },
 ];
 
 export const APPLICATIONS = [
@@ -337,9 +583,14 @@ export const EMAIL_QUEUE = [
 export const ANNOUNCEMENTS = [
   { id: 'an1', moduleId: 'm1', title: 'Mid-semester test venue change', body: 'The mid-semester test will be held in Hall B, not the lecture theatre. Bring your student card.', postedBy: 'u2', date: '2025-04-08' },
   { id: 'an2', moduleId: 'm2', title: 'Database project extension', body: 'Due to technical difficulties in Lab 4, the SQL project deadline has been extended by 48 hours. New deadline: 22 March 2025.', postedBy: 'u2', date: '2025-03-18' },
+  { id: 'an3', moduleId: 'm6', title: 'DevOps cloud cluster credentials', body: 'AWS sandbox lab credentials for SEN101 have been provisioned. Check your institutional emails.', postedBy: 'u7', date: '2025-04-01' },
+  { id: 'an4', moduleId: 'm13', title: 'Cyber Range CTF rules published', body: 'Please review ethical hacking guidelines before attending the Thursday penetration session.', postedBy: 'u10', date: '2025-04-10' },
+  { id: 'an5', moduleId: 'm19', title: 'IFRS tax table updates 2025', body: 'Updated corporate tax tables have been uploaded to the course resource folder.', postedBy: 'u13', date: '2025-04-05' },
+  { id: 'an6', moduleId: 'm27', title: 'Constitutional Moot Court pairings', body: 'Opposing council pairings and case briefs for the Constitutional court simulation are now live.', postedBy: 'u17', date: '2025-04-12' },
 ];
 
 export const TIMETABLE = [
+  // CSC
   { id: 't1', moduleId: 'm1', day: 'Monday', time: '08:00–10:00', room: 'CS Lab 2', type: 'lecture' },
   { id: 't2', moduleId: 'm1', day: 'Wednesday', time: '10:00–12:00', room: 'CS Lab 2', type: 'lecture' },
   { id: 't3', moduleId: 'm1', day: 'Thursday', time: '14:00–16:00', room: 'CS Lab 3', type: 'tutorial' },
@@ -347,4 +598,38 @@ export const TIMETABLE = [
   { id: 't5', moduleId: 'm2', day: 'Friday', time: '10:00–12:00', room: 'DB Lab 1', type: 'lecture' },
   { id: 't6', moduleId: 'm5', day: 'Tuesday', time: '12:00–14:00', room: 'Maths 101', type: 'lecture' },
   { id: 't7', moduleId: 'm5', day: 'Thursday', time: '10:00–12:00', room: 'Maths 101', type: 'tutorial' },
+
+  // Software Engineering
+  { id: 't8', moduleId: 'm6', day: 'Monday', time: '11:00–13:00', room: 'Eng Lab 4', type: 'lecture' },
+  { id: 't9', moduleId: 'm7', day: 'Wednesday', time: '14:00–16:00', room: 'Arch Studio 1', type: 'tutorial' },
+
+  // Info Systems
+  { id: 't10', moduleId: 'm9', day: 'Tuesday', time: '14:00–16:00', room: 'Commerce Hall A', type: 'lecture' },
+
+  // Data Science
+  { id: 't11', moduleId: 'm11', day: 'Thursday', time: '08:00–10:00', room: 'AI Cluster Lab', type: 'lecture' },
+
+  // Cybersecurity
+  { id: 't12', moduleId: 'm13', day: 'Wednesday', time: '08:00–10:00', room: 'Cyber Range', type: 'lecture' },
+
+  // Mechanical
+  { id: 't13', moduleId: 'm15', day: 'Friday', time: '08:00–10:00', room: 'Robotics Workshop', type: 'lecture' },
+
+  // Electrical
+  { id: 't14', moduleId: 'm17', day: 'Monday', time: '14:00–16:00', room: 'Circuits Lab 3', type: 'lecture' },
+
+  // Accounting
+  { id: 't15', moduleId: 'm19', day: 'Tuesday', time: '10:00–12:00', room: 'Audit Hall 2', type: 'lecture' },
+
+  // Business
+  { id: 't16', moduleId: 'm21', day: 'Thursday', time: '12:00–14:00', room: 'Business School 102', type: 'lecture' },
+
+  // Nursing
+  { id: 't17', moduleId: 'm23', day: 'Wednesday', time: '11:00–13:00', room: 'Clinical Anatomy Lab', type: 'practical' },
+
+  // Pharmacy
+  { id: 't18', moduleId: 'm25', day: 'Friday', time: '13:00–15:00', room: 'Pharm Lab 1', type: 'practical' },
+
+  // Law
+  { id: 't19', moduleId: 'm27', day: 'Monday', time: '16:00–18:00', room: 'Moot Courtroom', type: 'lecture' },
 ];

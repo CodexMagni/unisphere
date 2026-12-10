@@ -2,22 +2,21 @@ import { useState } from 'react';
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
-import { MODULES, ASSESSMENTS, ENROLMENTS, USERS, ANNOUNCEMENTS } from '../../data/seed';
 import { Plus, Megaphone } from 'lucide-react';
 
 export default function LecturerModules() {
   const { user } = useAuth();
-  const { announcements, addAnnouncement } = useData();
+  const { users, modules, enrolments, assessments, announcements, addAnnouncement } = useData();
   const [showAnnounce, setShowAnnounce] = useState(false);
   const [annModule, setAnnModule] = useState('');
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
 
-  const myModules = MODULES.filter(m => m.lecturer === user?.id);
+  const myModules = modules.filter(m => m.lecturer === user?.id);
 
-  const handleAnnounce = () => {
+  const handleAnnounce = async () => {
     if (!annModule || !annTitle || !annBody) return;
-    addAnnouncement(annModule, annTitle, annBody, user.id);
+    if (!(await addAnnouncement(annModule, annTitle, annBody, user.id))) return;
     setShowAnnounce(false); setAnnTitle(''); setAnnBody(''); setAnnModule('');
   };
 
@@ -27,8 +26,8 @@ export default function LecturerModules() {
         actions={<button className="btn btn-primary" onClick={() => setShowAnnounce(true)}><Megaphone size={14} /> Post Announcement</button>} />
       <div className="page-body">
         {myModules.map(mod => {
-          const students = ENROLMENTS.filter(e => e.moduleId === mod.id).map(e => USERS.find(u => u.id === e.studentId)).filter(Boolean);
-          const modAssessments = ASSESSMENTS.filter(a => a.moduleId === mod.id);
+          const students = enrolments.filter(e => e.moduleId === mod.id).map(e => users.find(u => u.id === e.studentId)).filter(Boolean);
+          const modAssessments = assessments.filter(a => a.moduleId === mod.id);
           const modAnnouncements = announcements.filter(a => a.moduleId === mod.id);
           return (
             <div key={mod.id} className="card" style={{ marginBottom: 20 }}>

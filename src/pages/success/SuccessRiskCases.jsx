@@ -2,28 +2,26 @@ import { useState } from 'react';
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
-import { USERS, MODULES, ASSESSMENTS } from '../../data/seed';
 import { MessageSquare, Plus, CheckCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export default function SuccessRiskCases() {
   const { user } = useAuth();
-  const { riskCases, addRiskIntervention } = useData();
+  const { riskCases, addRiskIntervention, users: USERS, modules: MODULES, assessments: ASSESSMENTS } = useData();
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(null);
   const [actionText, setActionText] = useState('');
 
-  const handleLog = (caseId) => {
+  const handleLog = async (caseId) => {
     if (!actionText.trim()) return;
-    addRiskIntervention(caseId, actionText.trim(), user?.id);
-    setActionText('');
+    if (await addRiskIntervention(caseId, actionText.trim(), user?.id)) setActionText('');
   };
 
   return (
     <div>
       <PageHeader title="At-Risk Cases" subtitle="Active cases requiring student support review" />
       <div className="page-body">
-        <div style={{ background: '#dbeafe', border: '1px solid #93c5fd', borderRadius: 'var(--radius-lg)', padding: '14px 20px', marginBottom: 24, fontSize: 13, color: '#1e40af' }}>
+        <div style={{ background: 'var(--info-bg)', border: '1px solid var(--info-border)', borderRadius: 'var(--radius-lg)', padding: '14px 20px', marginBottom: 24, fontSize: 12, color: '#1e4d44' }}>
           ℹ Risk flags identify students who may benefit from support. Each flag must be reviewed by trained staff before any action. Flags do not automatically affect academic standing.
         </div>
 
@@ -35,11 +33,11 @@ export default function SuccessRiskCases() {
               {/* Header */}
               <div style={{
                 padding: '18px 24px',
-                background: rc.priority === 'high' ? 'linear-gradient(90deg, #fff5f5, white)' : 'linear-gradient(90deg, #fffbeb, white)',
+                background: rc.priority === 'high' ? 'linear-gradient(90deg, var(--danger-bg), white)' : 'linear-gradient(90deg, var(--warning-bg), white)',
                 borderBottom: isOpen ? '1px solid var(--surface-dark)' : 'none',
                 cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 16
               }} onClick={() => setExpanded(isOpen ? null : rc.id)}>
-                <div className="avatar" style={{ width: 48, height: 48, fontSize: 16, background: rc.priority === 'high' ? '#fee2e2' : '#fef3c7', color: rc.priority === 'high' ? 'var(--danger)' : '#92400e' }}>
+                <div className="avatar" style={{ width: 48, height: 48, fontSize: 16, background: rc.priority === 'high' ? 'var(--danger-bg)' : 'var(--warning-bg)', color: rc.priority === 'high' ? 'var(--danger)' : 'var(--warning)' }}>
                   {student?.avatar}
                 </div>
                 <div style={{ flex: 1 }}>
@@ -113,7 +111,7 @@ export default function SuccessRiskCases() {
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         {rc.interventions.map(iv => (
-                          <div key={iv.id} style={{ display: 'flex', gap: 12, padding: '12px 16px', background: '#f0fdf4', borderRadius: 'var(--radius-md)', border: '1px solid #bbf7d0' }}>
+                          <div key={iv.id} style={{ display: 'flex', gap: 12, padding: '12px 16px', background: 'var(--success-bg)', borderRadius: 'var(--radius-md)', border: '1px solid var(--success-border)' }}>
                             <CheckCircle size={16} color="var(--success)" style={{ flexShrink: 0, marginTop: 2 }} />
                             <div>
                               <div style={{ fontWeight: 600, fontSize: 13 }}>{iv.action}</div>

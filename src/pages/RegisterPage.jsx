@@ -1,1008 +1,301 @@
-import { useState, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, CheckCircle2, GraduationCap, Search, Clock, CalendarDays, Wallet, Award, ShieldCheck } from 'lucide-react';
+import { useAuth, ROLE_HOME } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
-import {
-  ArrowLeft, Eye, EyeOff, GraduationCap, CheckCircle2,
-  Upload, FileText, X, AlertCircle, Copy, Check,
-  BookOpen, Award, Clock, DollarSign, ChevronRight, ShieldCheck,
-  ChevronDown, ChevronUp, Briefcase, BookMarked, ListChecks
-} from 'lucide-react';
+import { api, formatDate } from '../lib/api';
+
+const STEPS = ['Programme', 'Your details', 'Create account'];
+const STUDY_MODES = ['Full-time', 'Part-time', 'Distance'];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function Field({ id, label, error, hint, children }) {
+  return (
+    <div className="input-group">
+      <label className="input-label" htmlFor={id}>{label}</label>
+      {children}
+      {hint && !error && <span className="form-hint" id={`${id}-hint`}>{hint}</span>}
+      {error && <span className="form-hint" id={`${id}-error`} role="alert" style={{ color: 'var(--danger)' }}>{error}</span>}
+    </div>
+  );
+}
 
 export default function RegisterPage() {
-  const { register } = useAuth();
-  const { programmes, modules } = useData();
+  const { user, startSession } = useAuth();
+  const { programmes, loading, loadError } = useData();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
 
-  const [step, setStep] = useState(1);
-  const [copiedField, setCopiedField] = useState(null);
-
-  // Form State
-  const [formData, setFormData] = useState({
-    name: '',
-    personalEmail: '',
-    phone: '',
-    dateOfBirth: '',
-    idNumber: '',
-    address: '',
-    programme: 'BSc Computer Science',
-    studyMode: 'Full-time',
-    year: '1',
-    password: '',
-    confirmPassword: '',
+  const [step, setStep] = useState(0);
+  const [search, setSearch] = useState('');
+  const [faculty, setFaculty] = useState('All');
+  const [form, setForm] = useState({
+    programmeId: params.get('programme') || '',
+    name: '', email: '', phone: '', idNumber: '', dateOfBirth: '', address: '',
+    studyMode: 'Full-time', year: '1', password: '', confirmPassword: '',
+    privacyConsent: false, marketingOptIn: false,
   });
+  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [contact, setContact] = useState(null);
 
-  const [selectedFaculty, setSelectedFaculty] = useState('All');
-  const [expandedProgId, setExpandedProgId] = useState(null);
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [credentials, setCredentials] = useState(null);
+  useEffect(() => { api('/api/public/config').then(setContact).catch(() => {}); }, []);
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); }, [step]);
 
-  // Document Uploads State
-  const [documents, setDocuments] = useState({
-    idDoc: null,
-    matricDoc: null,
-    proofOfAddress: null,
-  });
+  const faculties = useMemo(() => ['All', ...new Set(programmes.map(p => p.faculty))], [programmes]);
+  const visible = programmes.filter(p =>
+    (faculty === 'All' || p.faculty === faculty) &&
+    (!search || `${p.name} ${p.code || ''} ${p.faculty}`.toLowerCase().includes(search.toLowerCase())));
+  const selected = programmes.find(p => p.id === form.programmeId);
 
-  const idInputRef = useRef(null);
-  const matricInputRef = useRef(null);
-  const addressInputRef = useRef(null);
+  // Signed-in applicants continue in their portal; other roles go home.
+  if (user) return <Navigate to={ROLE_HOME[user.role] || '/'} replace />;
 
-  const selectedProg = programmes.find(p => p.name === formData.programme) || programmes[0];
-  const progModules = modules.filter(m => m.programme === selectedProg?.id);
-
-  const faculties = ['All', 'Computing & ICT', 'Engineering & Built Environment', 'Commerce & Management Sciences', 'Health Sciences', 'Law & Humanities'];
-  const filteredProgrammes = selectedFaculty === 'All'
-    ? programmes
-    : programmes.filter(p => p.faculty.toLowerCase().includes(selectedFaculty.toLowerCase().split(' ')[0]));
-
-  const handleChange = (e) => {
-    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const set = (k) => (e) => {
+    const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    setForm(f => ({ ...f, [k]: v }));
+    setErrors(er => ({ ...er, [k]: undefined }));
   };
+  const invalid = (k) => (errors[k] ? { 'aria-invalid': true, 'aria-describedby': `${k}-error` } : {});
 
-  const handleFileSelect = (field, file) => {
-    if (file) {
-      setDocuments(prev => ({ ...prev, [field]: file }));
+  const validateDetails = () => {
+    const e = {};
+    if (form.name.trim().length < 2) e.name = 'Enter your full legal name.';
+    if (!EMAIL_RE.test(form.email.trim())) e.email = 'Enter a valid email address — we will send updates here.';
+    if (!/^\+?[\d\s-]{7,20}$/.test(form.phone.trim())) e.phone = 'Enter a valid phone number (digits, spaces, + or -).';
+    if (!/^[A-Za-z0-9]{4,30}$/.test(form.idNumber.trim())) e.idNumber = 'Enter your ID or passport number (letters and digits only).';
+    if (!form.dateOfBirth) e.dateOfBirth = 'Enter your date of birth.';
+    else {
+      const age = (Date.now() - Date.parse(form.dateOfBirth)) / (365.25 * 86400000);
+      if (age < 15 || age > 100) e.dateOfBirth = 'Please check your date of birth.';
     }
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
-  const handleRemoveFile = (field) => {
-    setDocuments(prev => ({ ...prev, [field]: null }));
-  };
-
-  const handleCopy = (text, fieldName) => {
-    navigator.clipboard.writeText(text);
-    setCopiedField(fieldName);
-    setTimeout(() => setCopiedField(null), 2000);
-  };
-
-  const handleNext = () => {
-    setError('');
-    if (step === 1) {
-      if (!formData.name.trim()) return setError('Please enter your full legal name.');
-      if (!formData.personalEmail.trim() || !formData.personalEmail.includes('@')) {
-        return setError('Please enter a valid personal email address (to receive login credentials).');
-      }
-      if (!formData.phone.trim()) return setError('Please enter your contact mobile number.');
-      if (!formData.idNumber.trim()) return setError('Please enter your National ID or Passport Number.');
-      setStep(2);
-    } else if (step === 2) {
-      if (!formData.programme) return setError('Please select your degree programme.');
-      setStep(3);
-    } else if (step === 3) {
-      if (!documents.idDoc) return setError('Please upload your National ID or Passport copy.');
-      if (!documents.matricDoc) return setError('Please upload your Matric Certificate or High School Transcript.');
-      setStep(4);
+  const validateAccount = () => {
+    const e = {};
+    if (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password)) {
+      e.password = 'Use at least 8 characters including a letter and a number.';
     }
+    if (form.password !== form.confirmPassword) e.confirmPassword = 'Passwords do not match.';
+    if (!form.privacyConsent) e.privacyConsent = 'You need to accept the privacy notice to apply.';
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
-  const handleSubmit = async (e) => {
+  const next = () => {
+    if (step === 0 && !selected) { setErrors({ programmeId: 'Choose a programme to continue.' }); return; }
+    if (step === 1 && !validateDetails()) return;
+    setStep(s => s + 1);
+  };
+
+  const createAccount = async (e) => {
     e.preventDefault();
-    setError('');
-
-    if (formData.password.length < 6) {
-      return setError('Password must be at least 6 characters long.');
-    }
-    if (formData.password !== formData.confirmPassword) {
-      return setError('Passwords do not match.');
-    }
-
-    setLoading(true);
-
+    if (busy || !validateAccount()) return;
+    setBusy(true);
+    setSubmitError('');
     try {
-      const dataPayload = new FormData();
-      dataPayload.append('name', formData.name);
-      dataPayload.append('email', formData.personalEmail);
-      dataPayload.append('personalEmail', formData.personalEmail);
-      dataPayload.append('phone', formData.phone);
-      dataPayload.append('idNumber', formData.idNumber);
-      dataPayload.append('dateOfBirth', formData.dateOfBirth);
-      dataPayload.append('address', formData.address);
-      dataPayload.append('programme', formData.programme);
-      dataPayload.append('studyMode', formData.studyMode);
-      dataPayload.append('year', formData.year);
-      dataPayload.append('password', formData.password);
-
-      if (documents.idDoc) dataPayload.append('documents', documents.idDoc);
-      if (documents.matricDoc) dataPayload.append('documents', documents.matricDoc);
-      if (documents.proofOfAddress) dataPayload.append('documents', documents.proofOfAddress);
-
-      const result = await register(dataPayload);
-
-      if (result.success && result.credentials) {
-        setCredentials(result.credentials);
-        setStep(5); // Success step
-      } else if (result.success) {
-        setCredentials({
-          studentEmail: result.user.email,
-          studentId: result.user.studentId,
-          password: formData.password,
-          personalEmail: formData.personalEmail,
-          programme: formData.programme,
-        });
-        setStep(5);
-      } else {
-        setError(result.error || 'Registration failed.');
-      }
+      const data = await api('/api/applicants', {
+        method: 'POST',
+        body: {
+          programmeId: form.programmeId, name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim(),
+          idNumber: form.idNumber.trim(), dateOfBirth: form.dateOfBirth, address: form.address.trim(),
+          studyMode: form.studyMode, year: Number(form.year), password: form.password,
+          privacyConsent: form.privacyConsent, marketingOptIn: form.marketingOptIn,
+        },
+      });
+      startSession(data);
+      navigate('/applicant?welcome=1', { replace: true });
     } catch (err) {
-      setError('Registration service currently unreachable. Please try again.');
+      setSubmitError(err.message);
+      if (err.status === 409) setErrors({ email: err.message });
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--surface)', padding: '24px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      
-      {/* Top Header & Navigation */}
-      <div style={{ width: '100%', maxWidth: 960, display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <button
-          onClick={() => {
-            if (step > 1 && step < 5) setStep(step - 1);
-            else navigate('/');
-          }}
-          className="btn btn-ghost"
-          style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', background: 'white', border: '1px solid var(--surface-dark)', borderRadius: 'var(--radius-md)' }}
-        >
-          <ArrowLeft size={16} />
-          {step > 1 && step < 5 ? 'Previous Step' : 'Back to Sign In'}
-        </button>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--navy)', color: 'var(--gold)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>
-            U
-          </div>
-          <div>
-            <div style={{ fontFamily: 'Sora', fontWeight: 800, fontSize: 16, color: 'var(--navy)', lineHeight: 1 }}>
-              UniSphere
-            </div>
-            <div style={{ fontSize: 10, color: 'var(--gold)', letterSpacing: '0.12em', fontWeight: 700 }}>
-              ACADEMIC ADMISSIONS
-            </div>
-          </div>
+    <div style={{ minHeight: '100vh', background: 'var(--surface)' }}>
+      <header style={{ background: 'var(--navy)', color: 'white', padding: '18px 24px' }}>
+        <div style={{ maxWidth: 1000, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <Link to="/" style={{ color: 'white', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, textDecoration: 'none' }}>
+            <GraduationCap size={22} color="var(--gold)" /> UniSphere Admissions
+          </Link>
+          <span style={{ fontSize: 13 }}>Already applied? <Link to="/login" style={{ color: 'var(--gold)', fontWeight: 600 }}>Sign in to track it</Link></span>
         </div>
+      </header>
 
-        <Link to="/" style={{ fontSize: 13, color: 'var(--navy)', fontWeight: 600 }}>
-          Already have an account? <span style={{ textDecoration: 'underline' }}>Sign In</span>
-        </Link>
-      </div>
+      <main style={{ maxWidth: 1000, margin: '0 auto', padding: '28px 20px 60px' }}>
+        <h1 style={{ fontSize: 28, color: 'var(--navy)', marginBottom: 6 }}>Apply to UniSphere</h1>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: 20 }}>
+          Three short steps to create your applicant account. You will upload your documents and submit from your applicant portal, where you can also track every step of your application.
+        </p>
 
-      {/* Main Container */}
-      <div style={{ width: '100%', maxWidth: 960 }}>
-        
-        {/* Step Progress Bar (Hidden on success screen) */}
-        {step < 5 && (
-          <div className="card" style={{ padding: '16px 24px', marginBottom: 24, borderTop: '4px solid var(--gold)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', position: 'relative' }}>
-              {[
-                { num: 1, title: 'Personal Details', sub: 'Applicant identity' },
-                { num: 2, title: 'Degree Programme', sub: 'Full course syllabus' },
-                { num: 3, title: 'Document Uploads', sub: 'ID & Matric verification' },
-                { num: 4, title: 'Security & Confirm', sub: 'Set login password' },
-              ].map(s => {
-                const isActive = step === s.num;
-                const isPassed = step > s.num;
+        <ol aria-label="Application steps" style={{ display: 'flex', gap: 8, listStyle: 'none', padding: 0, marginBottom: 24, flexWrap: 'wrap' }}>
+          {STEPS.map((label, i) => (
+            <li key={label} aria-current={i === step ? 'step' : undefined}
+              style={{ flex: 1, minWidth: 140, padding: '10px 14px', borderRadius: 'var(--radius-md)', fontSize: 13, fontWeight: 600,
+                background: i === step ? 'var(--navy)' : i < step ? 'var(--success-bg)' : 'var(--white)',
+                color: i === step ? 'white' : i < step ? '#1e5c3a' : 'var(--text-muted)', border: '1px solid var(--surface-dark)' }}>
+              {i < step ? <CheckCircle2 size={14} style={{ verticalAlign: -2, marginRight: 6 }} /> : `${i + 1}. `}{label}
+            </li>
+          ))}
+          <li style={{ flex: 1, minWidth: 140, padding: '10px 14px', borderRadius: 'var(--radius-md)', fontSize: 13, color: 'var(--text-muted)', border: '1px dashed var(--surface-dark)' }}>
+            Then: upload documents &amp; submit
+          </li>
+        </ol>
+
+        {step === 0 && (
+          <section className="card" aria-labelledby="prog-heading">
+            <h2 id="prog-heading" style={{ fontSize: 20, marginBottom: 14 }}>Choose a programme</h2>
+            <div className="flex gap-3" style={{ flexWrap: 'wrap', marginBottom: 16 }}>
+              <div className="input-group" style={{ flex: 2, minWidth: 220 }}>
+                <label className="input-label" htmlFor="prog-search">Search programmes</label>
+                <div style={{ position: 'relative' }}>
+                  <Search size={15} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--text-muted)' }} aria-hidden />
+                  <input id="prog-search" className="input-field" style={{ paddingLeft: 34 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="e.g. Computer Science" />
+                </div>
+              </div>
+              <div className="input-group" style={{ flex: 1, minWidth: 180 }}>
+                <label className="input-label" htmlFor="prog-faculty">Faculty</label>
+                <select id="prog-faculty" className="input-field" value={faculty} onChange={e => setFaculty(e.target.value)}>
+                  {faculties.map(f => <option key={f}>{f}</option>)}
+                </select>
+              </div>
+            </div>
+
+            {loading && !programmes.length && <p className="form-hint">Loading programmes…</p>}
+            {loadError && !programmes.length && <div className="form-error" role="alert">{loadError.message}</div>}
+            {!loading && programmes.length > 0 && visible.length === 0 && <p className="form-hint">No programmes match your search.</p>}
+
+            <div role="radiogroup" aria-label="Programmes" style={{ display: 'grid', gap: 12 }}>
+              {visible.map(p => {
+                const active = form.programmeId === p.id;
+                const closed = p.isOpen === false;
                 return (
-                  <div key={s.num} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: isActive || isPassed ? 1 : 0.45 }}>
-                    <div style={{
-                      width: 32, height: 32, borderRadius: '50%',
-                      background: isPassed ? 'var(--success)' : isActive ? 'var(--navy)' : 'var(--surface-dark)',
-                      color: isPassed || isActive ? 'white' : 'var(--text-muted)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontWeight: 700, fontSize: 13,
-                      border: isActive ? '2px solid var(--gold)' : 'none'
-                    }}>
-                      {isPassed ? <Check size={16} /> : s.num}
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: isActive ? 'var(--navy)' : 'var(--text-primary)' }}>
-                        {s.title}
+                  <button key={p.id} type="button" role="radio" aria-checked={active} disabled={closed}
+                    onClick={() => { setForm(f => ({ ...f, programmeId: p.id })); setErrors({}); }}
+                    style={{ textAlign: 'left', padding: 16, borderRadius: 'var(--radius-lg)', cursor: closed ? 'not-allowed' : 'pointer', opacity: closed ? 0.6 : 1,
+                      border: `2px solid ${active ? 'var(--navy)' : 'var(--surface-dark)'}`, background: active ? 'var(--gold-pale)' : 'var(--white)', font: 'inherit' }}>
+                    <div className="flex items-center justify-between gap-2" style={{ flexWrap: 'wrap' }}>
+                      <div>
+                        <div style={{ fontWeight: 700, color: 'var(--navy)', fontSize: 16 }}>{p.name}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{p.code ? `${p.code} · ` : ''}{p.faculty}</div>
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                        {s.sub}
-                      </div>
+                      {closed ? <span className="badge badge-neutral">Applications closed</span> : active && <span className="badge badge-success">Selected</span>}
                     </div>
-                  </div>
+                    <div className="flex gap-4" style={{ flexWrap: 'wrap', marginTop: 10, fontSize: 13, color: 'var(--text-secondary)' }}>
+                      <span><Clock size={13} aria-hidden /> {p.years} years · NQF {p.nqf} · {p.credits} credits</span>
+                      <span><Wallet size={13} aria-hidden /> R{Number(p.fee).toLocaleString('en-ZA')} per year</span>
+                      {p.intakeDate && <span><CalendarDays size={13} aria-hidden /> Intake {formatDate(p.intakeDate)}</span>}
+                      {p.applicationDeadline && <span><CalendarDays size={13} aria-hidden /> Apply by {formatDate(p.applicationDeadline)}</span>}
+                    </div>
+                    {active && p.requirements && Object.keys(p.requirements).length > 0 && (
+                      <div style={{ marginTop: 10, fontSize: 13 }}>
+                        <strong><Award size={13} aria-hidden /> Entry requirements:</strong>{' '}
+                        {Object.entries(p.requirements).map(([k, v]) => `${k.toUpperCase()}: ${v}`).join(' · ')}
+                      </div>
+                    )}
+                    {active && p.description && <p style={{ marginTop: 8, fontSize: 13, color: 'var(--text-secondary)' }}>{p.description}</p>}
+                  </button>
                 );
               })}
             </div>
-          </div>
+            {errors.programmeId && <div className="form-error" role="alert" style={{ marginTop: 12 }}>{errors.programmeId}</div>}
+          </section>
         )}
 
-        {/* STEP 1: PERSONAL DETAILS */}
         {step === 1 && (
-          <div className="card" style={{ padding: 32 }}>
-            <div style={{ borderBottom: '1px solid var(--surface-dark)', paddingBottom: 16, marginBottom: 24 }}>
-              <h2 style={{ fontSize: 22, color: 'var(--navy)', marginBottom: 4 }}>Student Personal Information</h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>
-                Please provide your official legal details as they appear on your National ID or Passport.
-              </p>
+          <section className="card" aria-labelledby="details-heading">
+            <h2 id="details-heading" style={{ fontSize: 20, marginBottom: 4 }}>Your details</h2>
+            <p className="form-hint" style={{ marginBottom: 16 }}>Applying for <strong>{selected?.name}</strong>. Use the details on your ID document.</p>
+            <div className="page-grid-2" style={{ gap: 16 }}>
+              <Field id="name" label="Full legal name" error={errors.name}>
+                <input id="name" className="input-field" autoComplete="name" value={form.name} onChange={set('name')} {...invalid('name')} />
+              </Field>
+              <Field id="email" label="Personal email" error={errors.email} hint="We send your application updates here.">
+                <input id="email" type="email" className="input-field" autoComplete="email" value={form.email} onChange={set('email')} {...invalid('email')} />
+              </Field>
+              <Field id="phone" label="Mobile number" error={errors.phone}>
+                <input id="phone" type="tel" className="input-field" autoComplete="tel" value={form.phone} onChange={set('phone')} placeholder="+27 82 123 4567" {...invalid('phone')} />
+              </Field>
+              <Field id="idNumber" label="ID or passport number" error={errors.idNumber}>
+                <input id="idNumber" className="input-field" value={form.idNumber} onChange={set('idNumber')} {...invalid('idNumber')} />
+              </Field>
+              <Field id="dateOfBirth" label="Date of birth" error={errors.dateOfBirth}>
+                <input id="dateOfBirth" type="date" className="input-field" autoComplete="bday" value={form.dateOfBirth} onChange={set('dateOfBirth')} {...invalid('dateOfBirth')} />
+              </Field>
+              <Field id="studyMode" label="Study mode">
+                <select id="studyMode" className="input-field" value={form.studyMode} onChange={set('studyMode')}>
+                  {STUDY_MODES.map(m => <option key={m}>{m}</option>)}
+                </select>
+              </Field>
+              <Field id="year" label="Year of study you are applying for">
+                <select id="year" className="input-field" value={form.year} onChange={set('year')}>
+                  {Array.from({ length: selected?.years || 4 }, (_, i) => <option key={i + 1} value={i + 1}>Year {i + 1}</option>)}
+                </select>
+              </Field>
+              <Field id="address" label="Residential address (optional)">
+                <textarea id="address" className="input-field" rows={2} autoComplete="street-address" value={form.address} onChange={set('address')} style={{ minHeight: 60 }} />
+              </Field>
             </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                <div className="input-group">
-                  <label className="input-label">Full Legal Name *</label>
-                  <input
-                    className="input-field"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    placeholder="e.g. Kagiso Molefe"
-                    required
-                  />
-                </div>
-
-                <div className="input-group">
-                  <label className="input-label">Personal Email Address *</label>
-                  <input
-                    className="input-field"
-                    type="email"
-                    name="personalEmail"
-                    value={formData.personalEmail}
-                    onChange={handleChange}
-                    placeholder="kagiso.molefe@gmail.com"
-                    required
-                  />
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-                    ⚠️ Your official institutional login details will be dispatched to this email.
-                  </span>
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                <div className="input-group">
-                  <label className="input-label">Mobile Contact Number *</label>
-                  <input
-                    className="input-field"
-                    type="tel"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    placeholder="+27 72 123 4567"
-                    required
-                  />
-                </div>
-
-                <div className="input-group">
-                  <label className="input-label">National ID / Passport Number *</label>
-                  <input
-                    className="input-field"
-                    name="idNumber"
-                    value={formData.idNumber}
-                    onChange={handleChange}
-                    placeholder="0204155089088"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                <div className="input-group">
-                  <label className="input-label">Date of Birth</label>
-                  <input
-                    className="input-field"
-                    type="date"
-                    name="dateOfBirth"
-                    value={formData.dateOfBirth}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="input-group">
-                  <label className="input-label">Residential Address</label>
-                  <input
-                    className="input-field"
-                    name="address"
-                    value={formData.address}
-                    onChange={handleChange}
-                    placeholder="Street Address, City, Postal Code"
-                  />
-                </div>
-              </div>
-
-              {error && (
-                <div style={{ background: '#fee2e2', border: '1px solid #fecaca', borderRadius: 'var(--radius-md)', padding: '12px 16px', fontSize: 13, color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <AlertCircle size={16} /> {error}
-                </div>
-              )}
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-                <button type="button" className="btn btn-primary btn-lg" onClick={handleNext} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  Continue to Programme Selection <ChevronRight size={16} />
-                </button>
-              </div>
-            </div>
-          </div>
+          </section>
         )}
 
-        {/* STEP 2: DEGREE PROGRAMME SELECTION — EXPANDABLE CARDS */}
         {step === 2 && (
-          <div className="card" style={{ padding: 32 }}>
-            <div style={{ borderBottom: '1px solid var(--surface-dark)', paddingBottom: 16, marginBottom: 20 }}>
-              <h2 style={{ fontSize: 22, color: 'var(--navy)', marginBottom: 4 }}>Select Your Academic Degree Programme</h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>
-                Click any programme card to expand its full syllabus, career pathways, and entry requirements. Then select it to continue.
-              </p>
+          <form className="card" onSubmit={createAccount} aria-labelledby="account-heading" noValidate>
+            <h2 id="account-heading" style={{ fontSize: 20, marginBottom: 4 }}>Create your applicant account</h2>
+            <p className="form-hint" style={{ marginBottom: 16 }}>You will sign in with <strong>{form.email}</strong> to upload documents and track your application. Keep this password — after registration it becomes your student login.</p>
+            <div className="page-grid-2" style={{ gap: 16 }}>
+              <Field id="password" label="Password" error={errors.password} hint="At least 8 characters, with a letter and a number.">
+                <input id="password" type="password" className="input-field" autoComplete="new-password" value={form.password} onChange={set('password')} {...invalid('password')} />
+              </Field>
+              <Field id="confirmPassword" label="Confirm password" error={errors.confirmPassword}>
+                <input id="confirmPassword" type="password" className="input-field" autoComplete="new-password" value={form.confirmPassword} onChange={set('confirmPassword')} {...invalid('confirmPassword')} />
+              </Field>
             </div>
 
-            {/* Faculty Filter Tabs */}
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
-              {faculties.map(f => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => { setSelectedFaculty(f); setExpandedProgId(null); }}
-                  style={{
-                    padding: '8px 14px',
-                    borderRadius: 100,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    background: selectedFaculty === f ? 'var(--navy)' : 'var(--surface-mid)',
-                    color: selectedFaculty === f ? 'var(--gold)' : 'var(--text-secondary)',
-                    border: selectedFaculty === f ? '1px solid var(--navy)' : '1px solid var(--surface-dark)',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  {f}
-                </button>
-              ))}
+            <div className="portal-info-banner portal-info-banner-blue" style={{ marginTop: 20, padding: 14, borderRadius: 'var(--radius-md)', fontSize: 13, lineHeight: 1.6 }}>
+              <ShieldCheck size={15} aria-hidden style={{ verticalAlign: -3, marginRight: 6 }} />
+              <strong>Privacy notice.</strong> We use your details and documents only to assess your application and, if you are admitted, to keep your student record.
+              Documents are stored privately and are visible only to you and authorised admissions staff. Rejected application documents are deleted after the retention period set by the university.
             </div>
+            <label style={{ display: 'flex', gap: 10, marginTop: 14, fontSize: 14, alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={form.privacyConsent} onChange={set('privacyConsent')} {...invalid('privacyConsent')} style={{ marginTop: 3 }} />
+              <span>I have read the privacy notice and agree that UniSphere may process my information for my application.</span>
+            </label>
+            {errors.privacyConsent && <div className="form-hint" id="privacyConsent-error" role="alert" style={{ color: 'var(--danger)' }}>{errors.privacyConsent}</div>}
+            <label style={{ display: 'flex', gap: 10, marginTop: 10, fontSize: 14, alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={form.marketingOptIn} onChange={set('marketingOptIn')} style={{ marginTop: 3 }} />
+              <span>Optional: send me the UniSphere newsletter (open days, events). You can unsubscribe at any time. This does not affect your application.</span>
+            </label>
 
-            {/* Currently selected badge */}
-            {formData.programme && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, padding: '10px 14px', background: 'var(--gold-pale)', border: '1px solid var(--gold)', borderRadius: 'var(--radius-md)' }}>
-                <CheckCircle2 size={15} color="var(--navy)" />
-                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--navy)' }}>
-                  Selected: <strong>{formData.programme}</strong>
-                </span>
-              </div>
-            )}
-
-            {/* Expandable Programme Cards List */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 24 }}>
-              {filteredProgrammes.map(p => {
-                const isExpanded = expandedProgId === p.id;
-                const isSelected = formData.programme === p.name;
-                const pModules = modules.filter(m => m.programme === p.id);
-
-                return (
-                  <div
-                    key={p.id}
-                    style={{
-                      borderRadius: 'var(--radius-md)',
-                      border: isSelected
-                        ? '2px solid var(--navy)'
-                        : isExpanded
-                          ? '1.5px solid var(--gold)'
-                          : '1px solid var(--surface-dark)',
-                      overflow: 'hidden',
-                      transition: 'border-color 0.15s ease',
-                      boxShadow: isExpanded ? 'var(--shadow-md)' : 'none',
-                    }}
-                  >
-                    {/* Card Header — always visible, click to toggle expand */}
-                    <div
-                      onClick={() => setExpandedProgId(isExpanded ? null : p.id)}
-                      style={{
-                        padding: '14px 18px',
-                        background: isSelected ? 'var(--navy)' : isExpanded ? '#f8f9ff' : 'white',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 12,
-                        transition: 'background 0.15s ease',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: 1 }}>
-                        <div style={{
-                          width: 40, height: 40, borderRadius: 8, flexShrink: 0,
-                          background: isSelected ? 'rgba(212,168,67,0.2)' : 'var(--surface-dark)',
-                          color: isSelected ? 'var(--gold)' : 'var(--navy)',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center'
-                        }}>
-                          <GraduationCap size={20} />
-                        </div>
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 700, fontSize: 14, color: isSelected ? 'white' : 'var(--text-primary)' }}>
-                              {p.name}
-                            </span>
-                            {isSelected && (
-                              <span style={{ fontSize: 10, fontWeight: 800, background: 'var(--gold)', color: 'var(--navy)', padding: '2px 8px', borderRadius: 100 }}>
-                                ✓ SELECTED
-                              </span>
-                            )}
-                          </div>
-                          <div style={{ fontSize: 11, color: isSelected ? 'rgba(255,255,255,0.7)' : 'var(--text-muted)', display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 2 }}>
-                            <span>{p.faculty}</span>
-                            <span>·</span>
-                            <span>{p.years} Yrs</span>
-                            <span>·</span>
-                            <span>NQF {p.nqf}</span>
-                            <span>·</span>
-                            <span style={{ color: isSelected ? 'var(--gold)' : 'var(--navy)', fontWeight: 700 }}>
-                              R {p.fee.toLocaleString()}/yr
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                        <span style={{
-                          fontSize: 10, fontWeight: 700, padding: '3px 8px', borderRadius: 4,
-                          background: isSelected ? 'rgba(255,255,255,0.15)' : 'var(--surface-dark)',
-                          color: isSelected ? 'white' : 'var(--text-secondary)'
-                        }}>
-                          {p.code || 'DEG'}
-                        </span>
-                        {isExpanded
-                          ? <ChevronUp size={16} color={isSelected ? 'white' : 'var(--text-muted)'} />
-                          : <ChevronDown size={16} color={isSelected ? 'white' : 'var(--text-muted)'} />}
-                      </div>
-                    </div>
-
-                    {/* Expanded Content */}
-                    {isExpanded && (
-                      <div style={{
-                        background: 'linear-gradient(160deg, #0f1f3d 0%, #1a3260 100%)',
-                        color: 'white',
-                        padding: 24,
-                        borderTop: '2px solid var(--gold)'
-                      }}>
-                        {/* Stats Row */}
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, padding: '12px 16px', background: 'rgba(255,255,255,0.06)', borderRadius: 10, marginBottom: 20 }}>
-                          {[
-                            { label: 'Duration', val: `${p.years} Years` },
-                            { label: 'Credits', val: `${p.credits} Cr` },
-                            { label: 'Tuition', val: `R ${p.fee.toLocaleString()}/yr`, gold: true },
-                            { label: 'Min. APS', val: `${p.requirements?.aps || 32}+ pts` },
-                          ].map(stat => (
-                            <div key={stat.label}>
-                              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginBottom: 2 }}>{stat.label}</div>
-                              <div style={{ fontWeight: 700, fontSize: 13, color: stat.gold ? 'var(--gold)' : 'white' }}>{stat.val}</div>
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Full Description */}
-                        <div style={{ marginBottom: 18 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                            <BookOpen size={13} color="var(--gold)" />
-                            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                              Programme Overview & Curriculum Vision
-                            </span>
-                          </div>
-                          <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, lineHeight: 1.7, margin: 0 }}>
-                            {p.fullDescription || p.description}
-                          </p>
-                        </div>
-
-                        {/* Entry Requirements */}
-                        {p.requirements && (
-                          <div style={{ marginBottom: 18 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                              <ListChecks size={13} color="var(--gold)" />
-                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                                Minimum Admission Requirements
-                              </span>
-                            </div>
-                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                              {Object.entries(p.requirements).map(([k, v]) => (
-                                <span key={k} style={{ padding: '4px 12px', background: 'rgba(255,255,255,0.1)', borderRadius: 100, fontSize: 12, color: 'rgba(255,255,255,0.9)' }}>
-                                  <strong>{k.toUpperCase()}:</strong> {v}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Career Pathways */}
-                        {p.careerOpportunities && p.careerOpportunities.length > 0 && (
-                          <div style={{ marginBottom: 18 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                              <Briefcase size={13} color="var(--gold)" />
-                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                                Career Pathways & Industry Placement
-                              </span>
-                            </div>
-                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                              {p.careerOpportunities.map((career, idx) => (
-                                <span key={idx} style={{
-                                  padding: '4px 12px',
-                                  background: 'rgba(212, 168, 67, 0.15)',
-                                  color: 'var(--gold)',
-                                  border: '1px solid rgba(212,168,67,0.3)',
-                                  borderRadius: 4,
-                                  fontSize: 12,
-                                  fontWeight: 500
-                                }}>
-                                  ✓ {career}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Module Preview */}
-                        {pModules.length > 0 && (
-                          <div style={{ marginBottom: 20 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                              <BookMarked size={13} color="var(--gold)" />
-                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                                Core Academic Modules ({pModules.length} Modules)
-                              </span>
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 6 }}>
-                              {pModules.map(m => (
-                                <div key={m.id} style={{ padding: '6px 10px', background: 'rgba(255,255,255,0.06)', borderRadius: 6, fontSize: 11 }}>
-                                  <span style={{ fontWeight: 700, color: 'var(--gold)' }}>{m.code}</span>
-                                  <span style={{ color: 'rgba(255,255,255,0.8)' }}> — {m.name}</span>
-                                  <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: 10 }}> ({m.credits} cr)</span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Select & Continue button inside expanded card */}
-                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFormData(prev => ({ ...prev, programme: p.name }));
-                              handleNext();
-                            }}
-                            style={{
-                              padding: '10px 24px',
-                              background: 'var(--gold)',
-                              color: 'var(--navy)',
-                              border: 'none',
-                              borderRadius: 'var(--radius-md)',
-                              fontWeight: 800,
-                              fontSize: 13,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 8,
-                              transition: 'opacity 0.15s ease'
-                            }}
-                          >
-                            Select This Programme & Continue <ChevronRight size={15} />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
-              <div className="input-group">
-                <label className="input-label">Preferred Study Mode</label>
-                <select className="input-field" name="studyMode" value={formData.studyMode} onChange={handleChange}>
-                  <option value="Full-time">Full-time (Campus Contact)</option>
-                  <option value="Hybrid">Hybrid (Blended Learning)</option>
-                  <option value="Part-time">Part-time (Evening & Weekend)</option>
-                </select>
-              </div>
-
-              <div className="input-group">
-                <label className="input-label">Academic Intake Year</label>
-                <select className="input-field" name="year" value={formData.year} onChange={handleChange}>
-                  <option value="1">Year 1 (First Year Undergraduate)</option>
-                  <option value="2">Year 2 (Transfer / Advanced Standing)</option>
-                </select>
-              </div>
-            </div>
-
-            {error && (
-              <div style={{ background: '#fee2e2', border: '1px solid #fecaca', borderRadius: 'var(--radius-md)', padding: '12px 16px', fontSize: 13, color: 'var(--danger)', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <AlertCircle size={16} /> {error}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <button type="button" className="btn btn-ghost" onClick={() => setStep(1)}>
-                ← Back
-              </button>
-              <button type="button" className="btn btn-primary btn-lg" onClick={handleNext} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                Continue to Document Uploads <ChevronRight size={16} />
+            {submitError && <div className="form-error" role="alert" style={{ marginTop: 16 }}>{submitError}</div>}
+            <div className="flex gap-2" style={{ justifyContent: 'space-between', marginTop: 24, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-ghost" onClick={() => setStep(1)} disabled={busy}><ArrowLeft size={15} /> Back</button>
+              <button type="submit" className="btn btn-primary btn-lg" disabled={busy} aria-busy={busy}>
+                {busy ? 'Creating your account…' : <>Create account &amp; continue <ArrowRight size={15} /></>}
               </button>
             </div>
+          </form>
+        )}
+
+        {step < 2 && (
+          <div className="flex gap-2" style={{ justifyContent: 'space-between', marginTop: 20, flexWrap: 'wrap' }}>
+            {step > 0 ? <button className="btn btn-ghost" onClick={() => setStep(s => s - 1)}><ArrowLeft size={15} /> Back</button> : <Link className="btn btn-ghost" to="/"><ArrowLeft size={15} /> Home</Link>}
+            <button className="btn btn-primary btn-lg" onClick={next}>Continue <ArrowRight size={15} /></button>
           </div>
         )}
 
-        {/* STEP 3: DOCUMENT UPLOADS */}
-        {step === 3 && (
-          <div className="card" style={{ padding: 32 }}>
-            <div style={{ borderBottom: '1px solid var(--surface-dark)', paddingBottom: 16, marginBottom: 20 }}>
-              <h2 style={{ fontSize: 22, color: 'var(--navy)', marginBottom: 4 }}>Required Document Verification</h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>
-                Upload certified electronic copies (PDF, PNG, JPG, DOCX). These documents will be attached directly to your student admissions dossier.
-              </p>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20, marginBottom: 24 }}>
-              
-              {/* Document 1: National ID */}
-              <div style={{ border: '1.5px dashed var(--surface-dark)', borderRadius: 'var(--radius-lg)', padding: 20, background: documents.idDoc ? 'var(--gold-pale)' : 'var(--surface)' }}>
-                <input
-                  type="file"
-                  ref={idInputRef}
-                  style={{ display: 'none' }}
-                  accept=".pdf,.png,.jpg,.jpeg,.docx"
-                  onChange={e => handleFileSelect('idDoc', e.target.files?.[0])}
-                />
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                    <div style={{ width: 44, height: 44, borderRadius: 10, background: 'var(--navy)', color: 'var(--gold)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <FileText size={22} />
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--navy)' }}>1. National ID / Passport Document *</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Certified copy of National Identity Card or valid Passport</div>
-                      {documents.idDoc && (
-                        <div style={{ fontSize: 12, color: 'var(--success)', fontWeight: 600, marginTop: 4 }}>
-                          ✓ Selected: {documents.idDoc.name} ({(documents.idDoc.size / 1024).toFixed(1)} KB)
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div>
-                    {documents.idDoc ? (
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleRemoveFile('idDoc')} style={{ color: 'var(--danger)' }}>
-                        <X size={16} /> Remove
-                      </button>
-                    ) : (
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => idInputRef.current?.click()}>
-                        <Upload size={14} /> Choose File
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Document 2: Matric Certificate */}
-              <div style={{ border: '1.5px dashed var(--surface-dark)', borderRadius: 'var(--radius-lg)', padding: 20, background: documents.matricDoc ? 'var(--gold-pale)' : 'var(--surface)' }}>
-                <input
-                  type="file"
-                  ref={matricInputRef}
-                  style={{ display: 'none' }}
-                  accept=".pdf,.png,.jpg,.jpeg,.docx"
-                  onChange={e => handleFileSelect('matricDoc', e.target.files?.[0])}
-                />
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                    <div style={{ width: 44, height: 44, borderRadius: 10, background: 'var(--navy)', color: 'var(--gold)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Award size={22} />
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--navy)' }}>2. Matric / High School Final Results Transcript *</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>National Senior Certificate (NSC), IEB or equivalent secondary transcript</div>
-                      {documents.matricDoc && (
-                        <div style={{ fontSize: 12, color: 'var(--success)', fontWeight: 600, marginTop: 4 }}>
-                          ✓ Selected: {documents.matricDoc.name} ({(documents.matricDoc.size / 1024).toFixed(1)} KB)
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div>
-                    {documents.matricDoc ? (
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleRemoveFile('matricDoc')} style={{ color: 'var(--danger)' }}>
-                        <X size={16} /> Remove
-                      </button>
-                    ) : (
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => matricInputRef.current?.click()}>
-                        <Upload size={14} /> Choose File
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Document 3: Proof of Residence */}
-              <div style={{ border: '1.5px dashed var(--surface-dark)', borderRadius: 'var(--radius-lg)', padding: 20, background: documents.proofOfAddress ? 'var(--gold-pale)' : 'var(--surface)' }}>
-                <input
-                  type="file"
-                  ref={addressInputRef}
-                  style={{ display: 'none' }}
-                  accept=".pdf,.png,.jpg,.jpeg,.docx"
-                  onChange={e => handleFileSelect('proofOfAddress', e.target.files?.[0])}
-                />
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                    <div style={{ width: 44, height: 44, borderRadius: 10, background: 'var(--surface-dark)', color: 'var(--navy)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <FileText size={22} />
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--navy)' }}>3. Proof of Residential Address (Optional)</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Utility bill, lease agreement, or municipal statement (not older than 3 months)</div>
-                      {documents.proofOfAddress && (
-                        <div style={{ fontSize: 12, color: 'var(--success)', fontWeight: 600, marginTop: 4 }}>
-                          ✓ Selected: {documents.proofOfAddress.name} ({(documents.proofOfAddress.size / 1024).toFixed(1)} KB)
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div>
-                    {documents.proofOfAddress ? (
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleRemoveFile('proofOfAddress')} style={{ color: 'var(--danger)' }}>
-                        <X size={16} /> Remove
-                      </button>
-                    ) : (
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => addressInputRef.current?.click()}>
-                        <Upload size={14} /> Choose File
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {error && (
-              <div style={{ background: '#fee2e2', border: '1px solid #fecaca', borderRadius: 'var(--radius-md)', padding: '12px 16px', fontSize: 13, color: 'var(--danger)', marginBottom: 16 }}>
-                <AlertCircle size={16} /> {error}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <button type="button" className="btn btn-ghost" onClick={() => setStep(2)}>
-                ← Back
-              </button>
-              <button type="button" className="btn btn-primary btn-lg" onClick={handleNext} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                Proceed to Security & Final Review <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
+        {contact && (contact.admissionsEmail || contact.admissionsPhone) && (
+          <p className="form-hint" style={{ marginTop: 28, textAlign: 'center' }}>
+            Questions? Contact Admissions{contact.admissionsEmail && <> at <a href={`mailto:${contact.admissionsEmail}`}>{contact.admissionsEmail}</a></>}
+            {contact.admissionsPhone && <> · {contact.admissionsPhone}</>}{contact.admissionsHours && <> · {contact.admissionsHours}</>}
+          </p>
         )}
-
-        {/* STEP 4: PASSWORD & ENROLMENT CONFIRMATION */}
-        {step === 4 && (
-          <div className="card" style={{ padding: 32 }}>
-            <div style={{ borderBottom: '1px solid var(--surface-dark)', paddingBottom: 16, marginBottom: 20 }}>
-              <h2 style={{ fontSize: 22, color: 'var(--navy)', marginBottom: 4 }}>Security Credentials & Final Review</h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>
-                Choose a password for your new student profile. Your official institutional student email (e.g. <code>st1234@unisphere.com</code>) will be generated upon completion.
-              </p>
-            </div>
-
-            {/* Summary Review Card */}
-            <div style={{ background: 'var(--surface)', border: '1px solid var(--surface-dark)', borderRadius: 'var(--radius-md)', padding: 18, marginBottom: 20 }}>
-              <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--navy)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <ShieldCheck size={16} color="var(--gold)" /> Registration Summary:
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 13 }}>
-                <div><strong>Applicant Name:</strong> {formData.name}</div>
-                <div><strong>Personal Email:</strong> {formData.personalEmail}</div>
-                <div><strong>Selected Degree:</strong> {formData.programme}</div>
-                <div><strong>Study Mode:</strong> {formData.studyMode}</div>
-                <div><strong>Uploaded Documents:</strong> {[documents.idDoc, documents.matricDoc, documents.proofOfAddress].filter(Boolean).length} Verified Files</div>
-                <div><strong>Curriculum Modules:</strong> {progModules.length} Modules Auto-Enrolled</div>
-              </div>
-            </div>
-
-            <form onSubmit={handleSubmit}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
-                <div className="input-group">
-                  <label className="input-label">Create Login Password *</label>
-                  <div className="relative">
-                    <input
-                      className="input-field"
-                      type={showPassword ? 'text' : 'password'}
-                      name="password"
-                      value={formData.password}
-                      onChange={handleChange}
-                      placeholder="Minimum 6 characters"
-                      required
-                      style={{ paddingRight: 42 }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', color: 'var(--text-muted)' }}
-                    >
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="input-group">
-                  <label className="input-label">Confirm Password *</label>
-                  <input
-                    className="input-field"
-                    type={showPassword ? 'text' : 'password'}
-                    name="confirmPassword"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    placeholder="Re-enter your password"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 'var(--radius-md)', padding: 14, marginBottom: 20, fontSize: 12, color: 'var(--text-secondary)' }}>
-                ℹ️ <strong>Delivery Guarantee:</strong> Once submitted, the system will instantly issue your official institutional email (format: <strong>stXXXX@unisphere.com</strong>) and student ID, and dispatch an official confirmation letter to <strong>{formData.personalEmail}</strong>.
-              </div>
-
-              {error && (
-                <div style={{ background: '#fee2e2', border: '1px solid #fecaca', borderRadius: 'var(--radius-md)', padding: '12px 16px', fontSize: 13, color: 'var(--danger)', marginBottom: 16 }}>
-                  <AlertCircle size={16} /> {error}
-                </div>
-              )}
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <button type="button" className="btn btn-ghost" onClick={() => setStep(3)}>
-                  ← Back
-                </button>
-                <button type="submit" className="btn btn-primary btn-lg" disabled={loading} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {loading ? 'Processing Enrolment…' : 'Submit & Generate Login Details'} <CheckCircle2 size={16} />
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* STEP 5: REGISTRATION COMPLETE & OFFICIAL CREDENTIAL REVEAL */}
-        {step === 5 && credentials && (
-          <div className="card" style={{ padding: 36, textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
-            
-            {/* Top Success Badge */}
-            <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#d1fae5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
-              <CheckCircle2 size={36} />
-            </div>
-
-            <h2 style={{ fontFamily: 'Sora', fontSize: 26, color: 'var(--navy)', marginBottom: 8 }}>
-              Registration Confirmed & Enrolment Approved!
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: 15, maxWidth: 540, margin: '0 auto 24px' }}>
-              Welcome to UniSphere, <strong>{formData.name}</strong>. Your official institutional student access details have been generated and dispatched to your email.
-            </p>
-
-            {/* Official Credentials Box */}
-            <div style={{
-              maxWidth: 580,
-              margin: '0 auto 28px',
-              background: '#0f1f3d',
-              border: '2px solid var(--gold)',
-              borderRadius: 'var(--radius-lg)',
-              padding: 24,
-              color: 'white',
-              textAlign: 'left',
-              boxShadow: 'var(--shadow-lg)'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.15)', paddingBottom: 12, marginBottom: 16 }}>
-                <div>
-                  <div style={{ fontSize: 10, color: 'var(--gold)', letterSpacing: '0.12em', fontWeight: 800 }}>
-                    OFFICIAL STUDENT ACCESS DOSSIER
-                  </div>
-                  <div style={{ fontSize: 14, fontWeight: 700 }}>{credentials.programme}</div>
-                </div>
-                <span className="badge" style={{ background: 'var(--gold)', color: 'var(--navy)', fontWeight: 800 }}>
-                  ACTIVE STUDENT
-                </span>
-              </div>
-
-              {/* Student Email */}
-              <div style={{ marginBottom: 14, background: 'rgba(255,255,255,0.06)', borderRadius: 'var(--radius-md)', padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>Institutional Student Email (Use this to Sign In):</div>
-                  <div style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: 700, color: 'var(--gold)' }}>
-                    {credentials.studentEmail}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => handleCopy(credentials.studentEmail, 'email')}
-                  style={{ color: 'white', border: '1px solid rgba(255,255,255,0.2)', padding: '4px 10px', fontSize: 11 }}
-                >
-                  {copiedField === 'email' ? <Check size={12} color="#10b981" /> : <Copy size={12} />}
-                  {copiedField === 'email' ? 'Copied' : 'Copy'}
-                </button>
-              </div>
-
-              {/* Student ID */}
-              <div style={{ marginBottom: 14, background: 'rgba(255,255,255,0.06)', borderRadius: 'var(--radius-md)', padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>Student Number (ID):</div>
-                  <div style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: 700, color: 'white' }}>
-                    {credentials.studentId}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => handleCopy(credentials.studentId, 'id')}
-                  style={{ color: 'white', border: '1px solid rgba(255,255,255,0.2)', padding: '4px 10px', fontSize: 11 }}
-                >
-                  {copiedField === 'id' ? <Check size={12} color="#10b981" /> : <Copy size={12} />}
-                  {copiedField === 'id' ? 'Copied' : 'Copy'}
-                </button>
-              </div>
-
-              {/* Password */}
-              <div style={{ marginBottom: 14, background: 'rgba(255,255,255,0.06)', borderRadius: 'var(--radius-md)', padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>Assigned Password:</div>
-                  <div style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: 600, color: 'white' }}>
-                    {showPassword ? credentials.password : '••••••••••••'}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => setShowPassword(!showPassword)}
-                    style={{ color: 'white', border: '1px solid rgba(255,255,255,0.2)', padding: '4px 8px', fontSize: 11 }}
-                  >
-                    {showPassword ? <EyeOff size={12} /> : <Eye size={12} />}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => handleCopy(credentials.password, 'password')}
-                    style={{ color: 'white', border: '1px solid rgba(255,255,255,0.2)', padding: '4px 10px', fontSize: 11 }}
-                  >
-                    {copiedField === 'password' ? <Check size={12} color="#10b981" /> : <Copy size={12} />}
-                    {copiedField === 'password' ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-              </div>
-
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 10, display: 'flex', justifyContent: 'space-between' }}>
-                <span>📬 Sent to: <strong>{credentials.personalEmail}</strong></span>
-                <span>Active Semester Modules: <strong>{credentials.enrolledCount || 3} Enrolled</strong></span>
-              </div>
-            </div>
-
-            {/* Action CTAs */}
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', alignItems: 'center' }}>
-              <button
-                type="button"
-                className="btn btn-primary btn-lg"
-                onClick={() => navigate('/student')}
-                style={{ padding: '12px 32px', fontSize: 15, fontWeight: 700 }}
-              >
-                Enter Student Dashboard Now →
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-lg"
-                onClick={() => navigate('/')}
-                style={{ border: '1px solid var(--surface-dark)', background: 'white' }}
-              >
-                Return to Login Page
-              </button>
-            </div>
-          </div>
-        )}
-
-      </div>
+      </main>
     </div>
   );
 }

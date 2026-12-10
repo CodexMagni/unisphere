@@ -2,13 +2,14 @@ import { useState, useRef, useEffect } from 'react';
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
-import { USERS, MODULES, ENROLMENTS } from '../../data/seed';
 import { Send, Plus, MessageSquare } from 'lucide-react';
 
 export default function StudentMessages() {
   const { user } = useAuth();
-  const { messages, sendMessage } = useData();
+  const { messages, sendMessage, users: USERS, modules: MODULES, enrolments: ENROLMENTS, markConversationRead } = useData();
   const [selectedContact, setSelectedContact] = useState(null);
+  // Opening a conversation (or receiving a message in it) saves its read status to the database.
+  useEffect(() => { if (selectedContact) markConversationRead(selectedContact); }, [selectedContact, messages, markConversationRead]);
   const [newMsg, setNewMsg] = useState('');
   const [showCompose, setShowCompose] = useState(false);
   const [composeTo, setComposeTo] = useState('');
@@ -40,15 +41,14 @@ export default function StudentMessages() {
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [convoMessages.length]);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!newMsg.trim() || !selectedContact) return;
-    sendMessage(user.id, selectedContact, `Message from ${user?.name}`, newMsg.trim());
-    setNewMsg('');
+    if (await sendMessage(user.id, selectedContact, `Message from ${user?.name}`, newMsg.trim())) setNewMsg('');
   };
 
-  const handleCompose = () => {
+  const handleCompose = async () => {
     if (!composeTo || !composeSubject.trim() || !composeBody.trim()) return;
-    sendMessage(user.id, composeTo, composeSubject, composeBody);
+    if (!(await sendMessage(user.id, composeTo, composeSubject, composeBody))) return;
     setShowCompose(false);
     setComposeTo(''); setComposeSubject(''); setComposeBody('');
     setSelectedContact(composeTo);
@@ -122,7 +122,7 @@ export default function StudentMessages() {
               {mySuccessOfficers.map(o => (
                 <div key={o.id} onClick={() => setSelectedContact(o.id)}
                   style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', cursor: 'pointer' }}>
-                  <div className="avatar" style={{ width: 28, height: 28, background: '#dbeafe', color: 'var(--info)', fontSize: 11 }}>{o.avatar}</div>
+                  <div className="avatar" style={{ width: 28, height: 28, background: 'var(--info-bg)', color: 'var(--info)', fontSize: 11 }}>{o.avatar}</div>
                   <div>
                     <div style={{ fontSize: 12, fontWeight: 500 }}>{o.name}</div>
                     <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Success Officer</div>

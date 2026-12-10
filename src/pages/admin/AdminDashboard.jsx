@@ -1,7 +1,7 @@
 import PageHeader from '../../components/PageHeader';
-import { USERS, PROGRAMMES, MODULES, APPLICATIONS } from '../../data/seed';
 import { useData } from '../../contexts/DataContext';
-import { Users, BookOpen, FileText, AlertTriangle, TrendingUp, CheckCircle, Clock, XCircle } from 'lucide-react';
+import { appStatus } from '../../lib/api';
+import { Users, BookOpen, FileText, AlertTriangle, TrendingUp, CheckCircle, Clock, XCircle, GraduationCap } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
 
 const enrolmentData = [
@@ -14,15 +14,17 @@ const moduleData = [
 ];
 
 export default function AdminDashboard() {
-  const { riskCases, applications } = useData();
+  const { users, programmes, riskCases, applications } = useData();
+  const students = users.filter(u => u.role === 'student');
+  const lecturers = users.filter(u => u.role === 'lecturer');
   const highRisk = riskCases.filter(r => r.priority === 'high').length;
-  const pending = applications.filter(a => a.status === 'under_review' || a.status === 'pending_docs').length;
+  const pending = applications.filter(a => ['submitted', 'under_review', 'info_required'].includes(a.status)).length;
 
   const stats = [
-    { label: 'Total Students', value: '1,248', icon: Users, color: 'navy', bg: '#e8ecf7', iconColor: 'var(--navy)' },
-    { label: 'Active Programmes', value: PROGRAMMES.length, icon: BookOpen, color: 'gold', bg: '#fdf4e0', iconColor: 'var(--gold)' },
-    { label: 'Pending Applications', value: pending, icon: FileText, color: 'info', bg: '#dbeafe', iconColor: 'var(--info)' },
-    { label: 'At-Risk Students', value: riskCases.length, icon: AlertTriangle, color: 'danger', bg: '#fee2e2', iconColor: 'var(--danger)' },
+    { label: 'Registered Students', value: students.length, icon: Users, color: 'navy', bg: '#dff0e6', iconColor: 'var(--navy)' },
+    { label: 'Academic Staff', value: lecturers.length, icon: GraduationCap, color: 'gold', bg: '#e8f2d8', iconColor: '#4a7157' },
+    { label: 'Active Programmes', value: programmes.length, icon: BookOpen, color: 'info', bg: 'var(--info-bg)', iconColor: 'var(--info)' },
+    { label: 'Pending Applications', value: pending, icon: FileText, color: 'warning', bg: 'var(--warning-bg)', iconColor: 'var(--warning)' },
   ];
 
   return (
@@ -62,7 +64,7 @@ export default function AdminDashboard() {
                 <YAxis tick={{ fontSize: 12 }} />
                 <Tooltip />
                 <Bar dataKey="pass" fill="var(--navy)" radius={[4,4,0,0]} name="Pass %" />
-                <Bar dataKey="fail" fill="#fee2e2" radius={[4,4,0,0]} name="Fail %" />
+                <Bar dataKey="fail" fill="#e8d5d2" radius={[4,4,0,0]} name="Fail %" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -81,14 +83,12 @@ export default function AdminDashboard() {
                 </tr></thead>
                 <tbody>
                   {applications.map(a => {
-                    const prog = PROGRAMMES.find(p => p.id === a.programme);
+                    const prog = programmes.find(p => p.id === a.programmeId || p.id === a.programme || p.name === a.programme);
                     return (
                       <tr key={a.id}>
                         <td><div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{a.name}</div><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{a.email}</div></td>
-                        <td>{prog?.name}</td>
-                        <td><span className={`badge badge-${a.status === 'accepted' ? 'success' : a.status === 'rejected' ? 'danger' : a.status === 'pending_docs' ? 'warning' : 'info'}`}>
-                          {a.status.replace('_', ' ')}
-                        </span></td>
+                        <td>{prog?.name || a.programme}</td>
+                        <td><span className={`badge badge-${appStatus(a.status).badge}`}>{appStatus(a.status).label}</span></td>
                       </tr>
                     );
                   })}
@@ -103,13 +103,13 @@ export default function AdminDashboard() {
               <span className="badge badge-danger">{highRisk} high priority</span>
             </div>
             {riskCases.map(rc => {
-              const student = USERS.find(u => u.id === rc.studentId);
+              const student = users.find(u => u.id === rc.studentId);
               return (
                 <div key={rc.id} style={{
                   display: 'flex', gap: 12, alignItems: 'flex-start', padding: '12px 0',
                   borderBottom: '1px solid var(--surface-mid)'
                 }}>
-                  <div className="avatar" style={{ background: rc.priority === 'high' ? '#fee2e2' : '#fef3c7', color: rc.priority === 'high' ? 'var(--danger)' : 'var(--warning)', fontSize: 12 }}>
+                  <div className="avatar" style={{ background: rc.priority === 'high' ? 'var(--danger-bg)' : 'var(--warning-bg)', color: rc.priority === 'high' ? 'var(--danger)' : 'var(--warning)', fontSize: 12 }}>
                     {student?.avatar}
                   </div>
                   <div style={{ flex: 1 }}>

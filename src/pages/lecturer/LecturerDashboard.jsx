@@ -1,15 +1,14 @@
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
-import { MODULES, USERS, ENROLMENTS, ASSESSMENTS } from '../../data/seed';
 import { Users, AlertTriangle, ClipboardList, BookOpen } from 'lucide-react';
 
 export default function LecturerDashboard() {
   const { user } = useAuth();
-  const { grades, riskCases, attendance } = useData();
+  const { users, modules, enrolments, grades, riskCases, attendance } = useData();
 
-  const myModules = MODULES.filter(m => m.lecturer === user?.id);
-  const myStudentIds = [...new Set(ENROLMENTS.filter(e => myModules.some(m => m.id === e.moduleId)).map(e => e.studentId))];
+  const myModules = modules.filter(m => m.lecturer === user?.id);
+  const myStudentIds = [...new Set(enrolments.filter(e => myModules.some(m => m.id === e.moduleId)).map(e => e.studentId))];
   const myRiskCases = riskCases.filter(rc => myStudentIds.includes(rc.studentId));
   const highRisk = myRiskCases.filter(r => r.priority === 'high');
 
@@ -19,10 +18,10 @@ export default function LecturerDashboard() {
       <div className="page-body">
         <div className="stats-grid" style={{ marginBottom: 24 }}>
           {[
-            { label: 'My Modules', value: myModules.length, icon: BookOpen, color: 'navy', bg: '#e8ecf7', ic: 'var(--navy)' },
-            { label: 'Students Enrolled', value: myStudentIds.length, icon: Users, color: 'gold', bg: '#fdf4e0', ic: 'var(--gold)' },
-            { label: 'At-Risk Students', value: myRiskCases.length, icon: AlertTriangle, color: 'danger', bg: '#fee2e2', ic: 'var(--danger)' },
-            { label: 'Grades Recorded', value: grades.length, icon: ClipboardList, color: 'success', bg: '#d1fae5', ic: 'var(--success)' },
+            { label: 'My Modules', value: myModules.length, icon: BookOpen, color: 'navy', bg: '#dff0e6', ic: 'var(--navy)' },
+            { label: 'Students Enrolled', value: myStudentIds.length, icon: Users, color: 'gold', bg: '#e8f2d8', ic: '#4a7157' },
+            { label: 'At-Risk Students', value: myRiskCases.length, icon: AlertTriangle, color: 'danger', bg: 'var(--danger-bg)', ic: 'var(--danger)' },
+            { label: 'Grades Recorded', value: grades.length, icon: ClipboardList, color: 'success', bg: 'var(--success-bg)', ic: 'var(--success)' },
           ].map(s => (
             <div key={s.label} className={`stat-card ${s.color}`}>
               <div className="stat-icon" style={{ background: s.bg }}><s.icon size={18} color={s.ic} /></div>
@@ -60,11 +59,11 @@ export default function LecturerDashboard() {
                 <p>No at-risk students flagged</p>
               </div>
             ) : myRiskCases.map(rc => {
-              const student = USERS.find(u => u.id === rc.studentId);
+              const student = users.find(u => u.id === rc.studentId);
               return (
                 <div key={rc.id} style={{ padding: '12px 0', borderBottom: '1px solid var(--surface-mid)' }}>
                   <div className="flex items-center gap-3">
-                    <div className="avatar" style={{ background: rc.priority === 'high' ? '#fee2e2' : '#fef3c7', color: rc.priority === 'high' ? 'var(--danger)' : 'var(--warning)', fontSize: 13 }}>
+                    <div className="avatar" style={{ background: rc.priority === 'high' ? 'var(--danger-bg)' : 'var(--warning-bg)', color: rc.priority === 'high' ? 'var(--danger)' : 'var(--warning)', fontSize: 13 }}>
                       {student?.avatar}
                     </div>
                     <div style={{ flex: 1 }}>

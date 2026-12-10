@@ -1,2 +1,7 @@
 /.env
-/.env.example
+node_modules
+dist
+# User-uploaded documents (personal data) - never commit
+uploads/
+# Local private file storage (FILE_STORAGE=local)
+storage/

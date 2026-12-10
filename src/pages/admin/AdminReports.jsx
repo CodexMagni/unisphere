@@ -1,13 +1,13 @@
 import PageHeader from '../../components/PageHeader';
 import { useData } from '../../contexts/DataContext';
-import { MODULES, PROGRAMMES, USERS } from '../../data/seed';
+import { appStatus } from '../../lib/api';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import { Download } from 'lucide-react';
 
-const COLOURS = ['#0f1f3d', '#d4a843', '#10b981', '#3b82f6', '#ef4444'];
+const COLOURS = ['#224b3b', '#9db675', '#3d8b5e', '#2e6b5e', '#c0392b'];
 
 export default function AdminReports() {
-  const { grades, applications, riskCases, exportToCsv } = useData();
+  const { grades, applications, riskCases, exportToCsv, modules: MODULES, programmes: PROGRAMMES, users: USERS } = useData();
 
   const handleExportCsv = () => {
     const headers = ['Report Category', 'Metric Name', 'Count / Value'];
@@ -19,12 +19,8 @@ export default function AdminReports() {
     exportToCsv('unisphere_institutional_report', headers, rows);
   };
 
-  const appByStatus = [
-    { name: 'Under Review', value: applications.filter(a => a.status === 'under_review').length },
-    { name: 'Pending Docs', value: applications.filter(a => a.status === 'pending_docs').length },
-    { name: 'Accepted', value: applications.filter(a => a.status === 'accepted').length },
-    { name: 'Rejected', value: applications.filter(a => a.status === 'rejected').length },
-  ];
+  const appByStatus = ['submitted', 'under_review', 'info_required', 'approved', 'registered', 'rejected']
+    .map(s => ({ name: appStatus(s).label, value: applications.filter(a => a.status === s).length }));
 
   const moduleEnrolment = MODULES.map(m => ({ name: m.code, enrolled: m.enrolled, capacity: m.capacity }));
 
