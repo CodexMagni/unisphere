@@ -1,29 +1,56 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { api } from '../../lib/api';
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
-import { MODULES, USERS, ENROLMENTS } from '../../data/seed';
 import { CheckSquare, Square, Save } from 'lucide-react';
 
 export default function LecturerAttendance() {
   const { user } = useAuth();
-  const { attendance, addToast } = useData();
-  const [selectedModule, setSelectedModule] = useState('m1');
+  const { users, modules, enrolments, attendance, addToast, setAttendance } = useData();
+  const myModules = modules.filter(m => m.lecturer === user?.id);
+  const [selectedModule, setSelectedModule] = useState(myModules[0]?.id || '');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [present, setPresent] = useState({});
   const [saved, setSaved] = useState(false);
 
-  const myModules = MODULES.filter(m => m.lecturer === user?.id);
-  const moduleStudents = ENROLMENTS.filter(e => e.moduleId === selectedModule).map(e => USERS.find(u => u.id === e.studentId)).filter(Boolean);
+  const activeModule = selectedModule || myModules[0]?.id || '';
+  const moduleStudents = enrolments.filter(e => e.moduleId === activeModule).map(e => users.find(u => u.id === e.studentId)).filter(Boolean);
 
-  const getAttendance = (studentId) => attendance.find(a => a.studentId === studentId && a.moduleId === selectedModule);
+  const getAttendance = (studentId) => attendance.find(a => a.studentId === studentId && a.moduleId === activeModule);
 
   const toggle = (sid) => setPresent(p => ({ ...p, [sid]: !p[sid] }));
 
-  const saveAttendance = () => {
-    setSaved(true);
-    addToast({ type: 'success', title: 'Attendance saved', body: `${Object.values(present).filter(Boolean).length} students marked present for ${date}.` });
-    setTimeout(() => setSaved(false), 2000);
+  const [saving, setSaving] = useState(false);
+  const [alreadySaved, setAlreadySaved] = useState(false);
+
+  // Load the register for this module/date if it was already taken.
+  useEffect(() => {
+    if (!activeModule) return undefined;
+    let alive = true;
+    api(`/api/attendance/register?moduleId=${encodeURIComponent(activeModule)}&date=${date}`)
+      .then(r => { if (alive) { setPresent(r.present); setAlreadySaved(r.saved); } })
+      .catch(() => { if (alive) { setPresent({}); setAlreadySaved(false); } });
+    return () => { alive = false; };
+  }, [activeModule, date]);
+
+  const saveAttendance = async () => {
+    setSaving(true);
+    try {
+      const r = await api('/api/attendance/register', { method: 'POST', body: { moduleId: activeModule, date, present } });
+      setAttendance(prev => [
+        ...prev.filter(a => !(a.moduleId === activeModule && r.attendance.some(u => u.studentId === a.studentId))),
+        ...r.attendance,
+      ]);
+      setSaved(true);
+      setAlreadySaved(true);
+      addToast({ type: 'success', title: 'Register saved', body: `${Object.values(present).filter(Boolean).length} of ${moduleStudents.length} students present on ${date}.` });
+      setTimeout(() => setSaved(false), 2000);
+    } catch (e) {
+      addToast({ type: 'danger', title: 'Register not saved', body: e.message });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -40,7 +67,7 @@ export default function LecturerAttendance() {
             </div>
             <div className="input-group" style={{ width: 180 }}>
               <label className="input-label">Date</label>
-              <input className="input-field" type="date" value={date} onChange={e => setDate(e.target.value)} />
+              <input className="input-field" type="date" value={date} max={new Date().toISOString().split('T')[0]} onChange={e => setDate(e.target.value)} />
             </div>
           </div>
         </div>
@@ -54,8 +81,8 @@ export default function LecturerAttendance() {
                 moduleStudents.forEach(s => all[s.id] = true);
                 setPresent(all);
               }}>Mark All Present</button>
-              <button className="btn btn-primary btn-sm" onClick={saveAttendance}>
-                <Save size={13} /> Save Register
+              <button className="btn btn-primary btn-sm" onClick={saveAttendance} disabled={saving || !moduleStudents.length}>
+                <Save size={13} /> {saving ? 'Saving…' : alreadySaved ? 'Update Register' : 'Save Register'}
               </button>
             </div>
           </div>

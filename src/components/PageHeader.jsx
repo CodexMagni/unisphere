@@ -18,6 +18,7 @@ export default function PageHeader({ title, subtitle, actions }) {
   const notifPath = user?.role === 'student' ? '/student/notifications'
     : user?.role === 'lecturer' ? '/lecturer/messages'
     : user?.role === 'success_officer' ? '/success/notifications'
+    : user?.role === 'applicant' ? '/applicant'
     : '/admin/notifications';
   const roleLabel = user?.role === 'success_officer'
     ? 'Student success'
@@ -50,7 +51,7 @@ export default function PageHeader({ title, subtitle, actions }) {
                 background: 'var(--danger)', color: 'white',
                 borderRadius: '50%', width: 16, height: 16,
                 fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontWeight: 700
+                fontWeight: 700, border: '1.5px solid var(--surface)'
               }}>{unread}</span>
             )}
           </button>
@@ -60,14 +61,14 @@ export default function PageHeader({ title, subtitle, actions }) {
               <div style={{ position: 'fixed', inset: 0, zIndex: 99 }} onClick={() => setShowNotifs(false)} />
               <div style={{
                 position: 'absolute', right: 0, top: '100%', marginTop: 8,
-                background: 'white', borderRadius: 'var(--radius-lg)',
+                background: 'white', borderRadius: '10px',
                 border: '1px solid var(--surface-dark)', boxShadow: 'var(--shadow-lg)',
                 width: 340, zIndex: 100, overflow: 'hidden'
               }}>
-                <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--surface-dark)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 600, fontSize: 14 }}>Notifications</span>
+                <div style={{ padding: '13px 16px', borderBottom: '1px solid var(--surface-dark)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)' }}>Notifications</span>
                   {unread > 0 && (
-                    <button className="btn btn-sm" style={{ fontSize: 11, padding: '4px 10px' }}
+                    <button className="btn btn-sm btn-ghost" style={{ fontSize: 10, padding: '3px 9px' }}
                       onClick={() => markAllRead(user.id)}>Mark all read</button>
                   )}
                 </div>
@@ -96,16 +97,11 @@ export default function PageHeader({ title, subtitle, actions }) {
           )}
         </div>
 
-        <div className="flex items-center gap-2" style={{
-          background: 'var(--surface)',
-          borderRadius: 'var(--radius-md)',
-          padding: '6px 12px',
-          border: '1px solid var(--surface-dark)'
-        }}>
-          <div className="avatar" style={{ width: 28, height: 28, background: 'var(--gold)', fontSize: 11, color: 'var(--navy)' }}>
+        <div className="flex items-center gap-2 page-header-user-chip">
+          <div className="avatar" style={{ width: 27, height: 27, background: '#d9e8c1', fontSize: 10, color: '#34503a' }}>
             {user?.avatar}
           </div>
-          <span style={{ fontSize: 13, fontWeight: 500 }}>{user?.name?.split(' ')[0]}</span>
+          <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)' }}>{user?.name?.split(' ')[0]}</span>
         </div>
       </div>
     </header>

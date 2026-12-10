@@ -2,13 +2,14 @@ import { useState, useRef, useEffect } from 'react';
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
-import { USERS } from '../../data/seed';
 import { Send, Plus, MessageSquare } from 'lucide-react';
 
 export default function SuccessMessages() {
   const { user } = useAuth();
-  const { messages, sendMessage } = useData();
+  const { messages, sendMessage, users: USERS, markConversationRead } = useData();
   const [selectedContact, setSelectedContact] = useState(null);
+  // Opening a conversation (or receiving a message in it) saves its read status to the database.
+  useEffect(() => { if (selectedContact) markConversationRead(selectedContact); }, [selectedContact, messages, markConversationRead]);
   const [newMsg, setNewMsg] = useState('');
   const [showCompose, setShowCompose] = useState(false);
   const [composeTo, setComposeTo] = useState('');
@@ -34,15 +35,14 @@ export default function SuccessMessages() {
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [convoMsgs.length]);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!newMsg.trim() || !selectedContact) return;
-    sendMessage(user.id, selectedContact, `Support message from ${user?.name}`, newMsg.trim());
-    setNewMsg('');
+    if (await sendMessage(user.id, selectedContact, `Support message from ${user?.name}`, newMsg.trim())) setNewMsg('');
   };
 
-  const handleCompose = () => {
+  const handleCompose = async () => {
     if (!composeTo || !composeSubject.trim() || !composeBody.trim()) return;
-    sendMessage(user.id, composeTo, composeSubject, composeBody);
+    if (!(await sendMessage(user.id, composeTo, composeSubject, composeBody))) return;
     setShowCompose(false);
     setComposeTo(''); setComposeSubject(''); setComposeBody('');
     setSelectedContact(composeTo);

@@ -1,12 +1,11 @@
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useData } from '../../contexts/DataContext';
-import { MODULES, ASSESSMENTS, ENROLMENTS, TIMETABLE, ANNOUNCEMENTS } from '../../data/seed';
 import { BookOpen, AlertTriangle, MessageSquare, Bell } from 'lucide-react';
 
 export default function StudentDashboard() {
   const { user } = useAuth();
-  const { grades, riskCases, messages, notifications, attendance } = useData();
+  const { grades, riskCases, messages, notifications, attendance, modules: MODULES, assessments: ASSESSMENTS, enrolments: ENROLMENTS, timetable: TIMETABLE, announcements: ANNOUNCEMENTS } = useData();
 
   const myEnrolments = ENROLMENTS.filter(e => e.studentId === user?.id);
   const myModuleIds = myEnrolments.map(e => e.moduleId);
@@ -36,8 +35,8 @@ export default function StudentDashboard() {
       <div className="page-body">
         {myRisk && (
           <div style={{
-            background: myRisk.priority === 'high' ? '#fef2f2' : '#fefce8',
-            border: `1.5px solid ${myRisk.priority === 'high' ? '#fecaca' : '#fde68a'}`,
+            background: myRisk.priority === 'high' ? 'var(--danger-bg)' : 'var(--warning-bg)',
+            border: `1.5px solid ${myRisk.priority === 'high' ? 'var(--danger-border)' : 'var(--warning-border)'}`,
             borderRadius: 'var(--radius-lg)', padding: '16px 20px', marginBottom: 24,
             display: 'flex', gap: 14, alignItems: 'flex-start'
           }}>
@@ -58,10 +57,10 @@ export default function StudentDashboard() {
 
         <div className="stats-grid" style={{ marginBottom: 24 }}>
           {[
-            { label: 'Modules Enrolled', value: myModules.length, color: 'navy', bg: '#e8ecf7', ic: 'var(--navy)', Icon: BookOpen },
-            { label: 'Current Average', value: avgMark !== null ? `${avgMark}%` : '—', color: avgMark !== null && avgMark < 50 ? 'danger' : 'success', bg: avgMark !== null && avgMark < 50 ? '#fee2e2' : '#d1fae5', ic: avgMark !== null && avgMark < 50 ? 'var(--danger)' : 'var(--success)', Icon: BookOpen },
-            { label: 'Unread Messages', value: unreadMsgs, color: 'info', bg: '#dbeafe', ic: 'var(--info)', Icon: MessageSquare },
-            { label: 'Notifications', value: unreadNotifs, color: 'warning', bg: '#fef3c7', ic: 'var(--warning)', Icon: Bell },
+            { label: 'Modules Enrolled', value: myModules.length, color: 'navy', bg: '#dff0e6', ic: 'var(--navy)', Icon: BookOpen },
+            { label: 'Current Average', value: avgMark !== null ? `${avgMark}%` : '—', color: avgMark !== null && avgMark < 50 ? 'danger' : 'success', bg: avgMark !== null && avgMark < 50 ? 'var(--danger-bg)' : 'var(--success-bg)', ic: avgMark !== null && avgMark < 50 ? 'var(--danger)' : 'var(--success)', Icon: BookOpen },
+            { label: 'Unread Messages', value: unreadMsgs, color: 'info', bg: 'var(--info-bg)', ic: 'var(--info)', Icon: MessageSquare },
+            { label: 'Notifications', value: unreadNotifs, color: 'warning', bg: 'var(--warning-bg)', ic: 'var(--warning)', Icon: Bell },
           ].map(s => (
             <div key={s.label} className={`stat-card ${s.color}`}>
               <div className="stat-icon" style={{ background: s.bg }}><s.Icon size={18} color={s.ic} /></div>
@@ -98,7 +97,7 @@ export default function StudentDashboard() {
               const g = grades.find(gr => gr.assessmentId === a.id && gr.studentId === user?.id);
               return (
                 <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: '1px solid var(--surface-mid)' }}>
-                  <div style={{ width: 46, height: 46, borderRadius: 'var(--radius-md)', background: daysLeft <= 3 ? '#fee2e2' : 'var(--surface-mid)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <div style={{ width: 46, height: 46, borderRadius: 'var(--radius-md)', background: daysLeft <= 3 ? 'var(--danger-bg)' : 'var(--surface-mid)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <div style={{ fontWeight: 800, fontSize: 16, color: daysLeft <= 3 ? 'var(--danger)' : 'var(--navy)', lineHeight: 1 }}>{daysLeft}</div>
                     <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>days</div>
                   </div>

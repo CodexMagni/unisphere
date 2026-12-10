@@ -1,363 +1,299 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
-import {
-  NOTIFICATIONS, MESSAGES, GRADES, ASSESSMENTS, RISK_CASES,
-  ATTENDANCE, ENROLMENTS, APPLICATIONS, EMAIL_QUEUE, ANNOUNCEMENTS,
-  MODULES, USERS, PROGRAMMES, TIMETABLE
-} from '../data/seed';
+import { api } from '../lib/api';
 
 const DataContext = createContext(null);
 
+const upsert = (list, item, match = (a) => a.id === item.id) => {
+  const i = list.findIndex(match);
+  if (i < 0) return [...list, item];
+  const copy = [...list];
+  copy[i] = { ...copy[i], ...item };
+  return copy;
+};
+
 export function DataProvider({ children }) {
-  const { user, token } = useAuth();
-  const [users, setUsers] = useState(USERS);
-  const [programmes, setProgrammes] = useState(PROGRAMMES);
-  const [modules, setModules] = useState(MODULES);
-  const [notifications, setNotifications] = useState(NOTIFICATIONS);
-  const [messages, setMessages] = useState(MESSAGES);
-  const [grades, setGrades] = useState(GRADES);
-  const [riskCases, setRiskCases] = useState(RISK_CASES);
-  const [attendance, setAttendance] = useState(ATTENDANCE);
-  const [enrolments, setEnrolments] = useState(ENROLMENTS);
-  const [applications, setApplications] = useState(APPLICATIONS);
-  const [emailQueue, setEmailQueue] = useState(EMAIL_QUEUE);
-  const [announcements, setAnnouncements] = useState(ANNOUNCEMENTS);
+  const { user, token, logout, refreshUser } = useAuth();
+  const [users, setUsers] = useState([]);
+  const [programmes, setProgrammes] = useState([]);
+  const [modules, setModules] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [grades, setGrades] = useState([]);
+  const [riskCases, setRiskCases] = useState([]);
+  const [attendance, setAttendance] = useState([]);
+  const [enrolments, setEnrolments] = useState([]);
+  const [assessments, setAssessments] = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [emailQueue, setEmailQueue] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [timetable, setTimetable] = useState([]);
   const [toasts, setToasts] = useState([]);
   const [isDbConnected, setIsDbConnected] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [socket, setSocket] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [applicationsVersion, setApplicationsVersion] = useState(0);
 
   const addToast = useCallback((toast) => {
-    const id = Date.now().toString();
+    const id = `${Date.now()}-${Math.random()}`;
     setToasts(prev => [...prev, { ...toast, id }]);
-    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4500);
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 5000);
   }, []);
 
-  // Sync data from Neon backend on mount
+  const reload = useCallback(() => setReloadKey(k => k + 1), []);
+
+  // While the server or database is unreachable, keep retrying in the background.
+  useEffect(() => {
+    if (!loadError) return undefined;
+    const t = setTimeout(() => setReloadKey(k => k + 1), 10000);
+    return () => clearTimeout(t);
+  }, [loadError, reloadKey]);
+
+  // Load live data from the backend. Re-runs on login/logout so the token is sent.
   useEffect(() => {
     let isMounted = true;
-    async function loadData() {
-      try {
-        const healthRes = await fetch('/api/health');
-        if (!healthRes.ok) return;
-        const health = await healthRes.json();
-        if (health.status === 'connected') {
-          if (isMounted) setIsDbConnected(true);
-          
-          const [uRes, pRes, mRes, nRes, msgRes, gRes, rRes, aRes, eRes, appRes, eqRes, annRes] = await Promise.all([
-            fetch('/api/users').then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch('/api/programmes').then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch('/api/modules').then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch('/api/notifications').then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch('/api/messages').then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch('/api/grades').then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch('/api/risk-cases').then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch('/api/attendance').then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch('/api/enrolments').then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch('/api/applications').then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch('/api/email-queue').then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch('/api/announcements').then(r => r.ok ? r.json() : null).catch(() => null),
-          ]);
+    const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+    const get = (path) => fetch(path, { headers: authHeaders }).then(r => {
+      if (r.status === 401 && token && isMounted) {
+        isMounted = false;
+        logout(); // expired or invalid session
+      }
+      if (!r.ok) throw new Error(`${path} -> HTTP ${r.status}`);
+      return r.json();
+    });
 
-          if (!isMounted) return;
-          if (uRes && uRes.length) setUsers(uRes);
-          if (pRes && pRes.length) setProgrammes(pRes);
-          if (mRes && mRes.length) setModules(mRes);
-          if (nRes && nRes.length) setNotifications(nRes);
-          if (msgRes && msgRes.length) setMessages(msgRes);
-          if (gRes && gRes.length) setGrades(gRes);
-          if (rRes && rRes.length) setRiskCases(rRes);
-          if (aRes && aRes.length) setAttendance(aRes);
-          if (eRes && eRes.length) setEnrolments(eRes);
-          if (appRes && appRes.length) setApplications(appRes);
-          if (eqRes && eqRes.length) setEmailQueue(eqRes);
-          if (annRes && annRes.length) setAnnouncements(annRes);
+    async function loadData() {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        let health;
+        try {
+          health = await fetch('/api/health', { signal: AbortSignal.timeout(15000) }).then(r => r.json());
+        } catch {
+          // No JSON back: the API server is not running (or the dev proxy can't reach it).
+          if (isMounted) {
+            setIsDbConnected(false);
+            setLoadError({ kind: 'server', message: 'The UniSphere server is not running or cannot be reached.' });
+          }
+          return;
         }
+        if (!isMounted) return;
+        setIsDbConnected(health.status === 'connected');
+        if (health.status !== 'connected') {
+          setLoadError(health.status === 'no_db_url'
+            ? { kind: 'config', message: 'The server has no DATABASE_URL configured.' }
+            : { kind: 'database', message: 'The server is running but cannot reach the database. This is usually an internet connection problem.' });
+          return;
+        }
+        // Programme & module catalogue is public (used by the application pages).
+        const [progs, mods] = await Promise.all([get('/api/programmes'), get('/api/modules')]);
+        if (!isMounted) return;
+        setProgrammes(progs);
+        setModules(mods);
+        if (!token) return;
+
+        const endpoints = [
+          ['/api/users', setUsers], ['/api/notifications', setNotifications], ['/api/messages', setMessages],
+          ['/api/grades', setGrades], ['/api/risk-cases', setRiskCases], ['/api/attendance', setAttendance],
+          ['/api/enrolments', setEnrolments], ['/api/assessments', setAssessments],
+          ['/api/announcements', setAnnouncements], ['/api/timetable', setTimetable],
+        ];
+        if (user?.role === 'admin') {
+          endpoints.push(['/api/applications', setApplications], ['/api/email-queue', setEmailQueue]);
+        }
+        const results = await Promise.allSettled(endpoints.map(([path]) => get(path)));
+        if (!isMounted) return;
+        let failed = 0;
+        results.forEach((result, i) => {
+          if (result.status === 'fulfilled') endpoints[i][1](Array.isArray(result.value) ? result.value : []);
+          else { failed++; console.error('Failed to load', result.reason); }
+        });
+        if (failed) setLoadError({ kind: 'partial', message: 'Some information could not be loaded.' });
       } catch (err) {
-        console.debug('Using initial seed dataset (backend not active):', err);
+        console.error('Could not reach the UniSphere API. Is the server running? (npm run dev:all)', err);
+        if (isMounted) { setIsDbConnected(false); setLoadError({ kind: 'database', message: 'The connection to the server dropped while loading data.' }); }
+      } finally {
+        if (isMounted) setLoading(false);
       }
     }
     loadData();
     return () => { isMounted = false; };
-  }, []);
+  }, [token, logout, user?.role, reloadKey]);
 
-  // WebSockets Connection & Event Listeners
+  // Real-time updates. The socket authenticates with the session token; the server only sends
+  // events this user is allowed to see.
   useEffect(() => {
-    const newSocket = io({
-      transports: ['websocket', 'polling'],
-      autoConnect: true,
+    if (!token) { setSocket(null); return undefined; }
+    const s = io({ transports: ['websocket', 'polling'], auth: { token } });
+    setSocket(s);
+
+    s.on('new_student_registered', (st) => {
+      addToast({ type: 'info', title: 'Student registered', body: `${st.name} (${st.studentId}) — ${st.programme}` });
+      reload();
     });
-    setSocket(newSocket);
-
-    if (user?.id) {
-      newSocket.emit('join', user.id);
-    }
-
-    newSocket.on('new_student_registered', (newStudent) => {
-      setUsers(prev => {
-        if (prev.some(u => u.id === newStudent.id)) return prev;
-        return [newStudent, ...prev];
-      });
-      addToast({
-        type: 'info',
-        title: 'New Student Registered',
-        body: `${newStudent.name} (${newStudent.studentId}) registered for ${newStudent.programme}.`
-      });
+    s.on('new_application_submitted', (app) => {
+      setApplications(prev => upsert(prev, app));
+      setApplicationsVersion(v => v + 1);
+      addToast({ type: 'info', title: 'Application submitted', body: `${app.name} — ${app.programme}` });
     });
-
-    newSocket.on('new_message', (msg) => {
-      setMessages(prev => {
-        if (prev.some(m => m.id === msg.id)) return prev;
-        return [...prev, msg];
-      });
-      if (msg.toId === user?.id) {
-        addToast({
-          type: 'info',
-          title: 'New Message Received',
-          body: msg.subject
-        });
-      }
+    s.on('application_updated', () => setApplicationsVersion(v => v + 1));
+    s.on('account_updated', () => { refreshUser(); });
+    s.on('new_message', (msg) => {
+      setMessages(prev => (prev.some(m => m.id === msg.id) ? prev : [...prev, msg]));
     });
-
-    newSocket.on('new_notification', (notif) => {
-      setNotifications(prev => {
-        if (prev.some(n => n.id === notif.id)) return prev;
-        return [notif, ...prev];
-      });
-      if (notif.userId === user?.id) {
-        addToast({
-          type: notif.type === 'danger' ? 'danger' : 'info',
-          title: notif.title,
-          body: notif.body
-        });
-      }
+    s.on('new_notification', (n) => {
+      setNotifications(prev => (prev.some(x => x.id === n.id) ? prev : [n, ...prev]));
+      addToast({ type: n.type === 'danger' ? 'danger' : 'info', title: n.title, body: n.body });
     });
-
-    newSocket.on('grade_updated', (updatedGrade) => {
-      setGrades(prev => {
-        const idx = prev.findIndex(g => g.assessmentId === updatedGrade.assessmentId && g.studentId === updatedGrade.studentId);
-        if (idx >= 0) {
-          const cp = [...prev];
-          cp[idx] = updatedGrade;
-          return cp;
-        }
-        return [...prev, updatedGrade];
-      });
-    });
-
-    newSocket.on('attendance_updated', (updatedAt) => {
-      setAttendance(prev => {
-        const idx = prev.findIndex(a => a.studentId === updatedAt.studentId && a.moduleId === updatedAt.moduleId);
-        if (idx >= 0) {
-          const cp = [...prev];
-          cp[idx] = updatedAt;
-          return cp;
-        }
-        return [...prev, updatedAt];
-      });
-    });
-
-    newSocket.on('risk_case_updated', (caseData) => {
-      setRiskCases(prev => {
-        const idx = prev.findIndex(rc => rc.id === caseData.caseId || rc.studentId === caseData.studentId);
-        if (idx >= 0) {
-          const cp = [...prev];
-          cp[idx] = { ...cp[idx], ...caseData };
-          return cp;
-        }
-        return [...prev, caseData];
-      });
-    });
-
-    newSocket.on('intervention_added', ({ caseId, intervention }) => {
+    s.on('grade_updated', (g) => setGrades(prev => upsert(prev, g, x => x.assessmentId === g.assessmentId && x.studentId === g.studentId)));
+    s.on('attendance_updated', (a) => setAttendance(prev => upsert(prev, a, x => x.studentId === a.studentId && x.moduleId === a.moduleId)));
+    s.on('assessment_updated', (a) => setAssessments(prev => upsert(prev, a)));
+    s.on('risk_case_updated', (c) => setRiskCases(prev => upsert(prev, { ...c, id: c.caseId }, rc => rc.id === c.caseId || rc.studentId === c.studentId)));
+    s.on('intervention_added', ({ caseId, intervention }) => {
       setRiskCases(prev => prev.map(rc => rc.id === caseId ? { ...rc, interventions: [...(rc.interventions || []), intervention] } : rc));
     });
-
-    newSocket.on('application_status_updated', ({ id, status }) => {
-      setApplications(prev => prev.map(a => a.id === id ? { ...a, status } : a));
+    s.on('email_queue_updated', ({ id, status }) => {
+      setEmailQueue(prev => (prev.some(e => e.id === id) ? prev.map(e => (e.id === id ? { ...e, status } : e)) : prev));
     });
-
-    newSocket.on('email_queue_updated', ({ id, status }) => {
-      setEmailQueue(prev => prev.map(e => e.id === id ? { ...e, status } : e));
+    s.on('new_announcement', (ann) => {
+      setAnnouncements(prev => (prev.some(a => a.id === ann.id) ? prev : [ann, ...prev]));
+      if (ann.postedBy !== user?.id) addToast({ type: 'info', title: 'New announcement', body: ann.title });
     });
+    s.on('enrolment_updated', (e) => setEnrolments(prev => upsert(prev, e)));
+    s.on('material_published', (m) => addToast({ type: 'info', title: 'New course material', body: m.title }));
 
-    newSocket.on('new_announcement', (ann) => {
-      setAnnouncements(prev => [ann, ...prev]);
-      addToast({ type: 'info', title: 'New Announcement', body: ann.title });
-    });
+    return () => { s.disconnect(); };
+  }, [token, user?.id, addToast, reload, refreshUser]);
 
-    return () => {
-      newSocket.disconnect();
-    };
-  }, [user?.id, addToast]);
-
-  const markNotifRead = useCallback((id) => {
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
-    fetch(`/api/notifications/${id}/read`, {
-      method: 'PATCH',
-      headers: token ? { 'Authorization': `Bearer ${token}` } : {}
-    }).catch(() => {});
-  }, [token]);
-
-  const markAllRead = useCallback((userId) => {
-    setNotifications(prev => prev.map(n => (!userId || n.userId === userId) ? { ...n, read: true } : n));
-    fetch('/api/notifications/read-all', {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-      },
-      body: JSON.stringify({ userId })
-    }).catch(() => {});
-  }, [token]);
-
-  const sendMessage = useCallback((fromId, toId, subject, body) => {
-    const newMsg = {
-      id: `msg${Date.now()}`,
-      conversationId: `conv${Date.now()}`,
-      fromId, toId, subject, body,
-      timestamp: new Date().toISOString(),
-      read: false
-    };
-    setMessages(prev => [...prev, newMsg]);
-
-    const sender = users.find(u => u.id === fromId) || USERS.find(u => u.id === fromId);
-    setNotifications(prev => [...prev, {
-      id: `n${Date.now()}`,
-      userId: toId,
-      type: 'info',
-      title: `New message from ${sender?.name || 'Someone'}`,
-      body: subject,
-      read: false,
-      timestamp: new Date().toISOString()
-    }]);
-    addToast({ type: 'success', title: 'Message sent', body: 'Your message has been delivered.' });
-
-    // Sync to backend with token
-    fetch('/api/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-      },
-      body: JSON.stringify({ fromId, toId, subject, body })
-    }).catch(() => {});
-
-    return newMsg;
-  }, [addToast, token, users]);
-
-  const updateApplicationStatus = useCallback((id, status) => {
-    setApplications(prev => prev.map(a => a.id === id ? { ...a, status } : a));
-    const statusLabels = { accepted: 'accepted', rejected: 'rejected', under_review: 'under review' };
-    addToast({ type: 'success', title: 'Application updated', body: `Application marked as ${statusLabels[status] || status}.` });
-
-    fetch(`/api/applications/${id}/status`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-      },
-      body: JSON.stringify({ status })
-    }).catch(() => {});
-  }, [addToast, token]);
-
-  const uploadApplicationDocument = useCallback(async (applicationId, file) => {
-    const formData = new FormData();
-    formData.append('file', file);
-
+  // ── Actions: each one reports the server's real outcome ──────────────────────
+  // Read status is saved first; the screen only changes once the database has stored it.
+  const markNotifRead = useCallback(async (id) => {
     try {
-      const res = await fetch(`/api/applications/${applicationId}/documents`, {
-        method: 'POST',
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-        body: formData,
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setApplications(prev => prev.map(a => a.id === applicationId ? { ...a, docs: data.docs } : a));
-        addToast({ type: 'success', title: 'Document uploaded', body: `${file.name} saved successfully.` });
-        return { success: true, document: data.document };
-      }
-    } catch (err) {
-      addToast({ type: 'danger', title: 'Upload failed', body: err.message });
+      await api(`/api/notifications/${id}/read`, { method: 'PATCH' });
+      setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: true } : n)));
+    } catch (e) {
+      addToast({ type: 'danger', title: 'Could not update notification', body: e.message });
     }
-    return { success: false };
-  }, [addToast, token]);
+  }, [addToast]);
 
-  const addGrade = useCallback((assessmentId, studentId, mark, feedback) => {
-    const newGrade = { id: `g${Date.now()}`, assessmentId, studentId, mark: Number(mark), feedback };
-    setGrades(prev => {
-      const existing = prev.findIndex(g => g.assessmentId === assessmentId && g.studentId === studentId);
-      if (existing >= 0) { const n = [...prev]; n[existing] = newGrade; return n; }
-      return [...prev, newGrade];
-    });
-    addToast({ type: 'success', title: 'Grade recorded', body: 'Student grade saved & risk evaluation triggered.' });
+  const markAllRead = useCallback(async () => {
+    try {
+      await api('/api/notifications/read-all', { method: 'PATCH', body: {} });
+      setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    } catch (e) {
+      addToast({ type: 'danger', title: 'Could not update notifications', body: e.message });
+    }
+  }, [addToast]);
 
-    fetch('/api/grades', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-      },
-      body: JSON.stringify({ assessmentId, studentId, mark, feedback })
-    }).catch(() => {});
-  }, [addToast, token]);
+  const markConversationRead = useCallback(async (otherUserId) => {
+    if (!otherUserId || !user?.id) return;
+    const hasUnread = messages.some(m => m.fromId === otherUserId && m.toId === user.id && !m.read);
+    if (!hasUnread) return;
+    try {
+      const r = await api('/api/messages/read', { method: 'PATCH', body: { fromId: otherUserId } });
+      const ids = new Set(r.updated);
+      setMessages(prev => prev.map(m => (ids.has(m.id) ? { ...m, read: true } : m)));
+    } catch {
+      // Unread markers simply stay visible; nothing is lost.
+    }
+  }, [messages, user?.id]);
 
-  const addRiskIntervention = useCallback((caseId, action, by) => {
-    const intervention = { id: `i${Date.now()}`, date: new Date().toISOString().split('T')[0], action, by, outcome: 'Pending response' };
-    setRiskCases(prev => prev.map(rc => rc.id === caseId ? { ...rc, interventions: [...(rc.interventions || []), intervention] } : rc));
-    addToast({ type: 'success', title: 'Intervention recorded', body: 'The action has been logged.' });
+  const updateEnrolment = useCallback(async ({ id, studentId, moduleId, status }) => {
+    try {
+      const e = id
+        ? await api(`/api/enrolments/${id}`, { method: 'PATCH', body: { status } })
+        : await api('/api/enrolments', { method: 'POST', body: { studentId, moduleId } });
+      setEnrolments(prev => upsert(prev, e));
+      addToast({ type: 'success', title: 'Enrolment saved', body: `Status: ${e.status}` });
+      return e;
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Enrolment not saved', body: err.message });
+      return null;
+    }
+  }, [addToast]);
 
-    fetch(`/api/risk-cases/${caseId}/interventions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-      },
-      body: JSON.stringify({ action, by })
-    }).catch(() => {});
-  }, [addToast, token]);
+  const sendMessage = useCallback(async (_fromId, toId, subject, body) => {
+    try {
+      const msg = await api('/api/messages', { method: 'POST', body: { toId, subject, body } });
+      setMessages(prev => (prev.some(m => m.id === msg.id) ? prev : [...prev, msg]));
+      addToast({ type: 'success', title: 'Message sent', body: subject });
+      return msg;
+    } catch (e) {
+      addToast({ type: 'danger', title: 'Message not sent', body: e.message });
+      return null;
+    }
+  }, [addToast]);
 
-  const retryEmail = useCallback((id) => {
-    setEmailQueue(prev => prev.map(e => e.id === id ? { ...e, status: 'queued', retries: 0, error: null } : e));
-    addToast({ type: 'info', title: 'Dispatching Email', body: 'Attempting SMTP/Ethereal delivery...' });
+  const addGrade = useCallback(async (assessmentId, studentId, mark, feedback) => {
+    try {
+      const g = await api('/api/grades', { method: 'POST', body: { assessmentId, studentId, mark, feedback } });
+      setGrades(prev => upsert(prev, g, x => x.assessmentId === assessmentId && x.studentId === studentId));
+      addToast({ type: 'success', title: 'Grade saved', body: 'The student has been notified.' });
+      return g;
+    } catch (e) {
+      addToast({ type: 'danger', title: 'Grade not saved', body: e.message });
+      return null;
+    }
+  }, [addToast]);
 
-    fetch(`/api/email-queue/${id}/retry`, {
-      method: 'POST',
-      headers: token ? { 'Authorization': `Bearer ${token}` } : {}
-    })
-      .then(r => r.json())
-      .then(res => {
-        if (res.delivered) {
-          addToast({ type: 'success', title: 'Email Delivered', body: 'Delivery confirmed successfully.' });
-        } else {
-          addToast({ type: 'danger', title: 'Delivery Failed', body: 'Check SMTP server settings.' });
-        }
-      })
-      .catch(() => {});
-  }, [addToast, token]);
+  const recordAttendance = useCallback(async (studentId, moduleId, attended, total) => {
+    try {
+      const a = await api('/api/attendance', { method: 'POST', body: { studentId, moduleId, attended, total } });
+      setAttendance(prev => upsert(prev, a, x => x.studentId === studentId && x.moduleId === moduleId));
+      return a;
+    } catch (e) {
+      addToast({ type: 'danger', title: 'Attendance not saved', body: e.message });
+      return null;
+    }
+  }, [addToast]);
 
-  const addAnnouncement = useCallback((moduleId, title, body, postedBy) => {
-    const ann = { id: `an${Date.now()}`, moduleId, title, body, postedBy, date: new Date().toISOString().split('T')[0] };
-    setAnnouncements(prev => [ann, ...prev]);
-    addToast({ type: 'success', title: 'Announcement posted', body: 'Broadcasting to all module students in real time.' });
+  const addRiskIntervention = useCallback(async (caseId, action) => {
+    try {
+      const intervention = await api(`/api/risk-cases/${caseId}/interventions`, { method: 'POST', body: { action } });
+      setRiskCases(prev => prev.map(rc => (rc.id === caseId && !(rc.interventions || []).some(i => i.id === intervention.id)
+        ? { ...rc, interventions: [...(rc.interventions || []), intervention] } : rc)));
+      addToast({ type: 'success', title: 'Intervention recorded', body: 'The action has been logged.' });
+      return intervention;
+    } catch (e) {
+      addToast({ type: 'danger', title: 'Intervention not saved', body: e.message });
+      return null;
+    }
+  }, [addToast]);
 
-    fetch('/api/announcements', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-      },
-      body: JSON.stringify({ moduleId, title, body, postedBy })
-    }).catch(() => {});
-  }, [addToast, token]);
+  const retryEmail = useCallback(async (id) => {
+    try {
+      const r = await api(`/api/email-queue/${id}/retry`, { method: 'POST' });
+      setEmailQueue(prev => prev.map(e => (e.id === id ? { ...e, status: r.status, error: r.error, canRetry: r.status === 'failed' } : e)));
+      addToast(r.status === 'sent'
+        ? { type: 'success', title: 'Email sent', body: 'The provider accepted the message.' }
+        : { type: 'danger', title: 'Delivery failed again', body: r.error || 'Check the email provider settings.' });
+    } catch (e) {
+      addToast({ type: 'danger', title: 'Cannot retry', body: e.message });
+    }
+  }, [addToast]);
+
+  const addAnnouncement = useCallback(async (moduleId, title, body) => {
+    try {
+      const ann = await api('/api/announcements', { method: 'POST', body: { moduleId, title, body } });
+      setAnnouncements(prev => (prev.some(a => a.id === ann.id) ? prev : [ann, ...prev]));
+      addToast({ type: 'success', title: 'Announcement posted', body: 'Sent to students enrolled in the module.' });
+      return ann;
+    } catch (e) {
+      addToast({ type: 'danger', title: 'Announcement not posted', body: e.message });
+      return null;
+    }
+  }, [addToast]);
 
   const exportToCsv = useCallback((filename, headers, rows) => {
-    const csvContent = [
-      headers.join(','),
-      ...rows.map(row => row.map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(','))
-    ].join('\n');
-
+    // Prefix cells that start with formula characters so spreadsheets don't execute them.
+    const safe = (cell) => {
+      const s = String(cell ?? '');
+      return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+    };
+    const csvContent = [headers.map(safe).join(','), ...rows.map(row => row.map(safe).join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -365,17 +301,17 @@ export function DataProvider({ children }) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    addToast({ type: 'info', title: 'Report Exported', body: `Downloaded ${filename}.csv` });
+    addToast({ type: 'info', title: 'Report exported', body: `Downloaded ${filename}.csv` });
   }, [addToast]);
 
   return (
     <DataContext.Provider value={{
       users, programmes, modules,
-      notifications, messages, grades, riskCases, attendance, enrolments,
-      applications, emailQueue, announcements, toasts, isDbConnected, socket,
-      markNotifRead, markAllRead, sendMessage, updateApplicationStatus,
-      uploadApplicationDocument, addGrade, addRiskIntervention, retryEmail,
-      addAnnouncement, addToast, exportToCsv
+      notifications, messages, grades, riskCases, attendance, enrolments, assessments, timetable,
+      applications, emailQueue, announcements, toasts, isDbConnected, socket, loading, loadError,
+      applicationsVersion, reload, setModules, setProgrammes, setAssessments, setUsers, setAttendance, setEnrolments,
+      markNotifRead, markAllRead, markConversationRead, updateEnrolment, sendMessage, addGrade, recordAttendance, addRiskIntervention, retryEmail,
+      addAnnouncement, addToast, exportToCsv,
     }}>
       {children}
     </DataContext.Provider>

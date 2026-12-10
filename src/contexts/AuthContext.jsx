@@ -1,98 +1,77 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { USERS } from '../data/seed';
 
 const AuthContext = createContext(null);
 
+export const ROLE_HOME = {
+  admin: '/admin',
+  lecturer: '/lecturer',
+  student: '/student',
+  success_officer: '/success',
+  applicant: '/applicant',
+};
+
+function readStored() {
+  try {
+    const token = localStorage.getItem('unisphere_token');
+    const saved = localStorage.getItem('unisphere_user');
+    // A saved user without a token can't call the API, so treat it as logged out.
+    if (!token || !saved) return { token: null, user: null };
+    return { token, user: JSON.parse(saved) };
+  } catch {
+    return { token: null, user: null };
+  }
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('unisphere_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [{ user, token }, setSession] = useState(readStored);
 
-  const [token, setToken] = useState(() => {
-    try {
-      return localStorage.getItem('unisphere_token') || null;
-    } catch {
-      return null;
-    }
-  });
-
-  const login = useCallback(async (email, password) => {
-    // Attempt backend API login (Neon PostgreSQL + JWT)
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.user) {
-          setUser(data.user);
-          setToken(data.token);
-          localStorage.setItem('unisphere_user', JSON.stringify(data.user));
-          if (data.token) {
-            localStorage.setItem('unisphere_token', data.token);
-          }
-          return { success: true, role: data.user.role };
-        }
-      } else {
-        const data = await res.json().catch(() => ({}));
-        if (data.error) {
-          return { success: false, error: data.error };
-        }
-      }
-    } catch (err) {
-      console.warn('API login not reachable, attempting local fallback:', err);
-    }
-
-    // Fallback to local seed data if server is offline
-    const found = USERS.find(u => u.email === email && u.password === password);
-    if (found) {
-      setUser(found);
-      localStorage.setItem('unisphere_user', JSON.stringify(found));
-      return { success: true, role: found.role };
-    }
-    return { success: false, error: 'Invalid email or password.' };
-  }, []);
-
-  const register = useCallback(async (studentData) => {
-    try {
-      const isFormData = studentData instanceof FormData;
-      const res = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: isFormData ? {} : { 'Content-Type': 'application/json' },
-        body: isFormData ? studentData : JSON.stringify(studentData),
-      });
-      const data = await res.json();
-      if (res.ok && data.success && data.user) {
-        setUser(data.user);
-        setToken(data.token);
-        localStorage.setItem('unisphere_user', JSON.stringify(data.user));
-        if (data.token) {
-          localStorage.setItem('unisphere_token', data.token);
-        }
-        return { success: true, role: data.user.role, user: data.user, credentials: data.credentials };
-      }
-      return { success: false, error: data.error || 'Registration failed.' };
-    } catch (err) {
-      return { success: false, error: 'Registration service unreachable.' };
-    }
+  const startSession = useCallback((data) => {
+    localStorage.setItem('unisphere_token', data.token);
+    localStorage.setItem('unisphere_user', JSON.stringify(data.user));
+    setSession({ token: data.token, user: data.user });
   }, []);
 
   const logout = useCallback(() => {
-    setUser(null);
-    setToken(null);
     localStorage.removeItem('unisphere_user');
     localStorage.removeItem('unisphere_token');
+    setSession({ token: null, user: null });
   }, []);
 
+  /** Re-read the account from the server (role/status can change, e.g. applicant -> student). */
+  const refreshUser = useCallback(async () => {
+    const t = localStorage.getItem('unisphere_token');
+    if (!t) return null;
+    const res = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${t}` } }).catch(() => null);
+    if (!res) return null;
+    if (res.status === 401) { logout(); return null; }
+    if (!res.ok) return null;
+    const fresh = await res.json();
+    localStorage.setItem('unisphere_user', JSON.stringify(fresh));
+    setSession(s => ({ ...s, user: fresh }));
+    return fresh;
+  }, [logout]);
+
+  useEffect(() => { if (token) refreshUser(); }, [token, refreshUser]);
+
+  const authRequest = useCallback(async (path, body) => {
+    try {
+      const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.token && data.user) {
+        startSession(data);
+        return { success: true, role: data.user.role, data };
+      }
+      return { success: false, error: data.error || 'Sign-in failed.', status: res.status };
+    } catch {
+      return { success: false, error: 'Cannot reach the server. Please try again shortly.' };
+    }
+  }, [startSession]);
+
+  const login = useCallback((email, password) => authRequest('/api/auth/login', { email, password }), [authRequest]);
+  const demoLogin = useCallback((userId) => authRequest('/api/demo/login', { userId }), [authRequest]);
+
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout }}>
+    <AuthContext.Provider value={{ user, token, login, demoLogin, logout, startSession, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,53 +1,46 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth, ROLE_HOME } from '../contexts/AuthContext';
 import { Eye, EyeOff, Shield, GraduationCap, Users, BookOpen } from 'lucide-react';
 
-const DEMO_ACCOUNTS = [
-  { role: 'admin', label: 'Administrator', email: 'admin@unisphere.ac.za', password: 'Admin@123', icon: Shield, color: '#0f1f3d' },
-  { role: 'lecturer', label: 'Lecturer', email: 'lecturer@unisphere.ac.za', password: 'Lecture@123', icon: BookOpen, color: '#d4a843' },
-  { role: 'student', label: 'Student', email: 'student@unisphere.ac.za', password: 'Student@123', icon: GraduationCap, color: '#10b981' },
-  { role: 'success_officer', label: 'Success Officer', email: 'success@unisphere.ac.za', password: 'Success@123', icon: Users, color: '#3b82f6' },
-];
-
-const ROLE_ROUTES = { admin: '/admin', lecturer: '/lecturer', student: '/student', success_officer: '/success' };
+// Demo sign-in is only offered when the server enables it (ENABLE_DEMO_ACCOUNTS, never in production).
+// No demo passwords exist in the frontend.
+const ROLE_STYLE = {
+  admin: { label: 'Administrator', icon: Shield, color: '#224b3b' },
+  lecturer: { label: 'Lecturer', icon: BookOpen, color: '#4a7157' },
+  student: { label: 'Student', icon: GraduationCap, color: '#3d8b5e' },
+  success_officer: { label: 'Success Officer', icon: Users, color: '#2e6b5e' },
+};
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, demoLogin } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [demoAccounts, setDemoAccounts] = useState([]);
+
+  useEffect(() => {
+    fetch('/api/demo/accounts').then(r => (r.ok ? r.json() : [])).then(setDemoAccounts).catch(() => setDemoAccounts([]));
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
-    try {
-      const result = await login(email, password);
-      if (result.success) {
-        navigate(ROLE_ROUTES[result.role] || '/');
-      } else {
-        setError(result.error);
-      }
-    } catch (err) {
-      setError('Connection failed. Please check backend.');
-    } finally {
-      setLoading(false);
-    }
+    const result = await login(email, password);
+    setLoading(false);
+    if (result.success) navigate(ROLE_HOME[result.role] || '/');
+    else setError(result.error);
   };
 
   const quickLogin = async (acc) => {
-    setEmail(acc.email);
-    setPassword(acc.password);
-    try {
-      const result = await login(acc.email, acc.password);
-      if (result.success) navigate(ROLE_ROUTES[result.role]);
-    } catch (err) {
-      setError('Quick login failed.');
-    }
+    setError('');
+    const result = await demoLogin(acc.id);
+    if (result.success) navigate(ROLE_HOME[result.role] || '/');
+    else setError(result.error);
   };
 
   return (
@@ -86,27 +79,26 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className="input-group">
-              <label className="input-label">Email address</label>
-              <input className="input-field" type="email" value={email} onChange={e => setEmail(e.target.value)}
-                placeholder="your@unisphere.ac.za" required />
+              <label className="input-label" htmlFor="login-email">Email address</label>
+              <input id="login-email" className="input-field" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)}
+                placeholder="you@example.com" required />
             </div>
             <div className="input-group">
-              <label className="input-label">Password</label>
+              <div className="flex items-center justify-between">
+                <label className="input-label" htmlFor="login-password">Password</label>
+                <Link to="/forgot-password" style={{ fontSize: 12, color: 'var(--navy)' }}>Forgot password?</Link>
+              </div>
               <div className="relative">
-                <input className="input-field" type={showPw ? 'text' : 'password'}
+                <input id="login-password" className="input-field" type={showPw ? 'text' : 'password'} autoComplete="current-password"
                   value={password} onChange={e => setPassword(e.target.value)}
                   placeholder="Enter your password" required style={{ paddingRight: 42 }} />
-                <button type="button" onClick={() => setShowPw(!showPw)}
+                <button type="button" onClick={() => setShowPw(!showPw)} aria-label={showPw ? 'Hide password' : 'Show password'}
                   style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', color: 'var(--text-muted)' }}>
                   {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
             </div>
-            {error && (
-              <div style={{ background: '#fee2e2', border: '1px solid #fecaca', borderRadius: 'var(--radius-md)', padding: '10px 14px', fontSize: 13, color: 'var(--danger)' }}>
-                {error}
-              </div>
-            )}
+            {error && <div className="form-error" role="alert">{error}</div>}
             <button type="submit" className="btn btn-primary btn-lg w-full" disabled={loading}
               style={{ justifyContent: 'center', marginTop: 4 }}>
               {loading ? 'Signing in…' : 'Sign in'}
@@ -114,40 +106,36 @@ export default function LoginPage() {
           </form>
 
           <div style={{ marginTop: 16, textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
-            New student?{' '}
+            Want to study with us?{' '}
             <Link to="/register" style={{ color: 'var(--navy)', fontWeight: 600, textDecoration: 'underline' }}>
-              Create student account
+              Start an application
             </Link>
+            <div style={{ marginTop: 6 }}>Applicants: sign in here to upload documents and track your application.</div>
           </div>
 
-          <div style={{ marginTop: 32 }}>
-            <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12, textAlign: 'center' }}>
-              Demo accounts — click to sign in instantly
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {DEMO_ACCOUNTS.map(acc => {
-                const Icon = acc.icon;
-                return (
-                  <button key={acc.role} onClick={() => quickLogin(acc)}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 8,
-                      padding: '10px 12px', borderRadius: 'var(--radius-md)',
-                      border: '1.5px solid var(--surface-dark)', background: 'white',
-                      cursor: 'pointer', fontSize: 13, fontWeight: 500, transition: 'all 0.15s'
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.borderColor = acc.color}
-                    onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--surface-dark)'}
-                  >
-                    <div style={{ width: 28, height: 28, borderRadius: 6, background: acc.color + '18',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <Icon size={14} color={acc.color} />
-                    </div>
-                    {acc.label}
-                  </button>
-                );
-              })}
+          {demoAccounts.length > 0 && (
+            <div style={{ marginTop: 32 }}>
+              <p style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12, textAlign: 'center' }}>
+                Demo mode is enabled on this server — sample accounts:
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                {demoAccounts.map(acc => {
+                  const style = ROLE_STYLE[acc.role] || ROLE_STYLE.student;
+                  const Icon = style.icon;
+                  return (
+                    <button key={acc.id} type="button" onClick={() => quickLogin(acc)}
+                      style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 'var(--radius-md)',
+                        border: '1.5px solid var(--surface-dark)', background: 'white', cursor: 'pointer', fontSize: 13, fontWeight: 500, textAlign: 'left' }}>
+                      <div style={{ width: 28, height: 28, borderRadius: 6, background: style.color + '18', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <Icon size={14} color={style.color} aria-hidden />
+                      </div>
+                      <span>{acc.name}<span className="form-hint" style={{ display: 'block' }}>{style.label}</span></span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

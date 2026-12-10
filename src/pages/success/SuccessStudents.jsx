@@ -1,11 +1,10 @@
 import PageHeader from '../../components/PageHeader';
 import { useData } from '../../contexts/DataContext';
-import { USERS, ENROLMENTS } from '../../data/seed';
 import { useNavigate } from 'react-router-dom';
 import { MessageSquare } from 'lucide-react';
 
 export default function SuccessStudents() {
-  const { riskCases } = useData();
+  const { riskCases, users: USERS, enrolments: ENROLMENTS } = useData();
   const navigate = useNavigate();
   const students = USERS.filter(u => u.role === 'student');
 
@@ -20,7 +19,7 @@ export default function SuccessStudents() {
             return (
               <div key={s.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div className="flex items-center gap-12">
-                  <div className="avatar" style={{ width: 48, height: 48, background: rc ? (rc.priority === 'high' ? '#fee2e2' : '#fef3c7') : 'var(--gold)', color: rc ? (rc.priority === 'high' ? 'var(--danger)' : '#92400e') : 'var(--navy)', fontSize: 16 }}>
+                  <div className="avatar" style={{ width: 48, height: 48, background: rc ? (rc.priority === 'high' ? 'var(--danger-bg)' : 'var(--warning-bg)') : '#d9e8c1', color: rc ? (rc.priority === 'high' ? 'var(--danger)' : 'var(--warning)') : '#34503a', fontSize: 16 }}>
                     {s.avatar}
                   </div>
                   <div style={{ flex: 1 }}>

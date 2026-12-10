@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowDown, ArrowRight, BookOpen, Check, ChevronRight, Clock3,
   GraduationCap, Menu, Search, Sparkles, X
 } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
+import { api, formatDate } from '../lib/api';
 
 const COURSE_IMAGES = [
   'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=900&q=85',
@@ -18,6 +19,8 @@ export default function LandingPage() {
   const [query, setQuery] = useState('');
   const [activeFaculty, setActiveFaculty] = useState('All programmes');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [contact, setContact] = useState(null);
+  useEffect(() => { api('/api/public/config').then(setContact).catch(() => {}); }, []);
 
   const faculties = useMemo(
     () => ['All programmes', ...new Set(programmes.map(programme => programme.faculty))],
@@ -49,7 +52,7 @@ export default function LandingPage() {
           <a href="#programmes" onClick={() => setMenuOpen(false)}>Study with us</a>
           <a href="#why-unisphere" onClick={() => setMenuOpen(false)}>Why UniSphere</a>
           <a href="#campus-life" onClick={() => setMenuOpen(false)}>Campus life</a>
-          <Link className="landing-sign-in" to="/login">Sign in</Link>
+          <Link className="landing-sign-in" to="/login" title="Students, staff and applicants tracking an application">Sign in / Track application</Link>
           <Link className="landing-apply" to="/register">Apply now <ArrowRight size={16} /></Link>
         </nav>
       </header>
@@ -144,9 +147,16 @@ export default function LandingPage() {
                     <span><Clock3 size={15} /> {programme.years} years</span>
                     <span><GraduationCap size={16} /> {programme.credits} credits</span>
                   </div>
+                  {(programme.intakeDate || programme.applicationDeadline || programme.isOpen === false) && (
+                    <div className="landing-course-details" style={{ marginTop: 6 }}>
+                      {programme.isOpen === false && <span><strong>Applications closed</strong></span>}
+                      {programme.intakeDate && <span>Intake {formatDate(programme.intakeDate)}</span>}
+                      {programme.applicationDeadline && <span>Apply by {formatDate(programme.applicationDeadline)}</span>}
+                    </div>
+                  )}
                   <div className="landing-course-footer">
                     <span>From <strong>R{Number(programme.fee).toLocaleString('en-ZA')}</strong> <small>/ year</small></span>
-                    <Link to={`/register?programme=${encodeURIComponent(programme.id)}`} aria-label={`Apply for ${programme.name}`}>
+                    <Link to={`/register?programme=${encodeURIComponent(programme.id)}`} aria-label={`Apply for ${programme.name}`} title={`Apply for ${programme.name}`}>
                       <ArrowRight size={18} />
                     </Link>
                   </div>
@@ -196,6 +206,10 @@ export default function LandingPage() {
           <span>uni<span>sphere</span></span>
         </Link>
         <p>One platform. Every step of the university journey.</p>
+        {contact && (contact.admissionsEmail || contact.admissionsPhone) && (
+          <p>Admissions: {contact.admissionsEmail && <a href={`mailto:${contact.admissionsEmail}`}>{contact.admissionsEmail}</a>}
+            {contact.admissionsPhone && <> · {contact.admissionsPhone}</>}{contact.admissionsHours && <> · {contact.admissionsHours}</>}</p>
+        )}
         <span>© 2026 UniSphere University</span>
       </footer>
     </main>

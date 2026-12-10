@@ -1,10 +1,9 @@
 import PageHeader from '../../components/PageHeader';
 import { useData } from '../../contexts/DataContext';
-import { USERS } from '../../data/seed';
 import { CheckCircle, Clock } from 'lucide-react';
 
 export default function SuccessInterventions() {
-  const { riskCases } = useData();
+  const { riskCases, users: USERS } = useData();
   const allInterventions = riskCases.flatMap(rc => rc.interventions.map(i => ({
     ...i, studentId: rc.studentId, caseId: rc.id
   }))).sort((a, b) => new Date(b.date) - new Date(a.date));

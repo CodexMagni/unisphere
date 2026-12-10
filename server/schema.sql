@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
     personal_email VARCHAR(255),
     password VARCHAR(255) NOT NULL,
     role VARCHAR(50) NOT NULL,
+    status VARCHAR(50) DEFAULT 'active',
     avatar VARCHAR(10),
     faculty VARCHAR(255),
     student_id VARCHAR(50),
@@ -121,11 +122,22 @@ CREATE TABLE IF NOT EXISTS applications (
     id VARCHAR(50) PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
     email VARCHAR(255) NOT NULL,
-    programme VARCHAR(50) NOT NULL,
+    personal_email VARCHAR(255),
+    programme VARCHAR(255) NOT NULL,
     status VARCHAR(50) NOT NULL,
     submitted VARCHAR(50) NOT NULL,
     docs JSONB DEFAULT '[]'::jsonb,
-    score INTEGER NOT NULL
+    score INTEGER NOT NULL,
+    phone VARCHAR(50),
+    id_number VARCHAR(50),
+    date_of_birth VARCHAR(50),
+    address TEXT,
+    study_mode VARCHAR(50) DEFAULT 'Full-time',
+    year INTEGER DEFAULT 1,
+    password_hash VARCHAR(255),
+    user_id VARCHAR(50),
+    student_id VARCHAR(50),
+    student_email VARCHAR(255)
 );
 
 CREATE TABLE IF NOT EXISTS email_queue (

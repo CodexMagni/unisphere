@@ -1,41 +1,39 @@
 import { useState } from 'react';
 import PageHeader from '../../components/PageHeader';
 import { useData } from '../../contexts/DataContext';
-import { USERS, MODULES, ENROLMENTS } from '../../data/seed';
 import { AlertTriangle, MessageSquare, CheckCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export default function LecturerAtRisk() {
-  const { riskCases, addRiskIntervention } = useData();
+  const { users, riskCases, addRiskIntervention } = useData();
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(null);
   const [action, setAction] = useState('');
 
-  const handleIntervention = (caseId, userId) => {
+  const handleIntervention = async (caseId, userId) => {
     if (!action.trim()) return;
-    addRiskIntervention(caseId, action, userId);
-    setAction('');
+    if (await addRiskIntervention(caseId, action, userId)) setAction('');
   };
 
   return (
     <div>
       <PageHeader title="At-Risk Students" subtitle="Students flagged for academic support review" />
       <div className="page-body">
-        <div style={{ background: '#fef3c7', border: '1px solid #fde68a', borderRadius: 'var(--radius-lg)', padding: '14px 20px', marginBottom: 24, display: 'flex', gap: 12, alignItems: 'center' }}>
+        <div style={{ background: 'var(--warning-bg)', border: '1px solid var(--warning-border)', borderRadius: 'var(--radius-lg)', padding: '14px 20px', marginBottom: 24, display: 'flex', gap: 12, alignItems: 'center' }}>
           <AlertTriangle size={18} color="var(--warning)" />
-          <p style={{ color: '#92400e', fontSize: 14, margin: 0 }}>
+          <p style={{ color: '#6b4c12', fontSize: 13, margin: 0 }}>
             Risk flags are prompts for human review. They require a trained staff member to review each case before any action is taken.
           </p>
         </div>
 
         {riskCases.map(rc => {
-          const student = USERS.find(u => u.id === rc.studentId);
+          const student = users.find(u => u.id === rc.studentId);
           const isExpanded = expanded === rc.id;
           return (
             <div key={rc.id} className="card" style={{ marginBottom: 16 }}>
               <div className="flex items-center justify-between" onClick={() => setExpanded(isExpanded ? null : rc.id)} style={{ cursor: 'pointer' }}>
                 <div className="flex items-center gap-12">
-                  <div className="avatar" style={{ background: rc.priority === 'high' ? '#fee2e2' : '#fef3c7', color: rc.priority === 'high' ? 'var(--danger)' : 'var(--warning)' }}>
+                  <div className="avatar" style={{ background: rc.priority === 'high' ? 'var(--danger-bg)' : 'var(--warning-bg)', color: rc.priority === 'high' ? 'var(--danger)' : 'var(--warning)' }}>
                     {student?.avatar}
                   </div>
                   <div>
